@@ -1,0 +1,23 @@
+# SpeedTrack
+
+A 3D mountain hill climb racing prototype that runs in the browser: 19.3 km, 1,440 m of elevation gain, and a ghost car to chase.
+
+## Controls
+
+- Touch: drag your left thumb to steer; brake and gas on the right
+- Keyboard: arrow keys or WASD, C camera, R return to the road, P pause
+- Gamepad: left stick and triggers, if the browser allows it
+
+## Running it
+
+The site is static. Serve the folder with any web server (for example `python3 -m http.server`) or use GitHub Pages. Opening `index.html` straight from disk will not work, because the game loads its data files with `fetch`.
+
+## Installing it
+
+SpeedTrack is a progressive web app. Open the published site in Chrome and press **Install app** in the menu, or use the install icon in the address bar. After the first visit it also works offline.
+
+## Credits
+
+Built with three.js r128 (MIT licence, bundled in `vendor/`).
+
+Unofficial, non-commercial fan project. Not affiliated with or endorsed by the channel, any driver, team or event. The road is approximate and the distant terrain is invented.

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SpeedTrack</title>
+<meta name="description" content="SpeedTrack: a 3D mountain hill climb racing prototype for the browser.">
+<meta name="theme-color" content="#0d1b2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SpeedTrack">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Saira:wght@400;600&display=swap">
+<style>
+/* Palette: high-altitude blue, pink granite, centre-line yellow. One daytime theme. */
+:root{--sky:#1f5fb4;--night:#0d1b2e;--ink:#fff;--line:#ffc72c;--rock:#c9674a;--go:#4fe08a;--bad:#ff6a5a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--sky);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block}#view{position:fixed;inset:0;width:100%;height:100%}
+h1,h2,.n{font-family:"Saira Condensed",Impact,sans-serif;font-weight:800;line-height:1}
+button{font:700 18px/1 "Saira Condensed",sans-serif;color:var(--night);background:#fff;border:0;border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+[hidden]{display:none!important}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #0009}
+#tl{left:12px;top:10px}#clock{font-size:40px;font-variant-numeric:tabular-nums}#delta{font-size:26px;font-variant-numeric:tabular-nums}
+#where{font-size:14px;font-weight:600}
+#map{right:10px;top:58px;width:min(38vw,230px);height:auto;aspect-ratio:2}
+#gauge{right:12px;bottom:12px;text-align:right;background:#0d1b2ecc;border-radius:10px;padding:8px 12px 6px}
+#spd{font-size:64px;font-variant-numeric:tabular-nums}#gear{font-size:40px;color:var(--line);margin-right:10px}
+#rev{width:180px;height:8px;background:#0008;margin:2px 0 6px auto}#rev i{display:block;height:100%;width:0;background:var(--line)}
+#gg{left:12px;bottom:12px;width:92px;height:92px}
+#msg{left:0;right:0;top:27%;text-align:center;font-size:54px}
+#top{position:fixed;right:10px;top:8px;display:flex;gap:6px}#top button{background:#0d1b2ecc;color:#fff;font-size:15px;padding:0 12px}
+#touch{position:fixed;inset:0;pointer-events:none}
+#pad{position:absolute;left:0;bottom:0;width:52%;height:58%;pointer-events:auto}
+#knob{position:absolute;left:50%;bottom:96px;width:150px;height:56px;margin-left:-75px;border-radius:28px;background:#0d1b2e88;border:2px solid #fff8}
+#knob i{position:absolute;left:50%;top:4px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:#fff}
+.pedal{position:absolute;pointer-events:auto;width:84px;height:120px;border-radius:12px;background:#0d1b2e99;border:2px solid #fff8;display:grid;place-items:center;font:700 16px "Saira Condensed",sans-serif}
+#pb{right:104px;bottom:118px}#pt{right:12px;bottom:118px;height:150px}.pedal.on{background:var(--line);color:var(--night)}
+.t #gg{bottom:auto;top:112px}
+#menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;padding:20px;touch-action:pan-y;background:linear-gradient(#0d1b2e00 15%,#0d1b2ee0 62%,#0d1b2e)}
+#menu>div{width:100%;max-width:640px;margin-top:auto}
+#menu h1{font-size:clamp(44px,12vw,72px);margin:0 0 8px}#menu p{margin:0 0 14px;max-width:56ch}
+#menu .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pick{background:#ffffff24;color:#fff}.pick[aria-pressed=true]{background:#fff;color:var(--night)}
+#go{background:var(--line);font-size:26px;min-height:58px;padding:0 34px}
+#chart{width:100%;height:150px;display:block}
+#credits{margin-top:8px}small{font-size:13px;opacity:.85;display:block}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);font:700 26px "Saira Condensed",sans-serif;text-align:center}
+@media(max-height:480px){#clock{font-size:30px}#spd{font-size:48px}#map{width:170px}.pedal{height:92px;bottom:12px!important}#pt{height:120px}.t #gauge{right:50%;margin-right:-90px}#knob{bottom:24px}.t #gg{top:96px;width:74px;height:74px}#msg{font-size:40px}#menu h1{font-size:34px}#menu{padding:12px 20px}#menu p,#menu .row{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+ <div class="hud" id="tl"><div class="n" id="clock">0:00.0</div><div class="n" id="delta"></div><div id="where"></div></div>
+ <canvas class="hud" id="map" width="460" height="230"></canvas>
+ <canvas class="hud" id="gg" width="184" height="184"></canvas>
+ <div class="hud" id="gauge"><div id="rev"><i></i></div><span class="n" id="gear">1</span><span class="n" id="spd">0</span> <span id="unit">km/h</span></div>
+ <div id="touch" hidden><div id="pad"><div id="knob"><i></i></div></div><div class="pedal" id="pb">Brake</div><div class="pedal" id="pt">Gas</div></div>
+ <div id="top"><button id="cam">Camera</button><button id="snd">Sound</button><button id="pause">Pause</button></div>
+</div>
+<div class="hud n" id="msg"></div>
+<div id="menu" hidden><div>
+ <h1 id="title">SpeedTrack</h1>
+ <p id="lead">A 19.3 km mountain climb with 1,440 m of elevation gain. The translucent blue car replays the 8:29.497 reference run.</p>
+ <div id="res" hidden><canvas id="chart"></canvas><small>Speed by distance: white is you, yellow is the reference run.</small></div>
+ <div class="row" id="starts" role="group" aria-label="Starting point"></div>
+ <div class="row" id="opts"></div>
+ <div class="row"><button id="go">Race</button><button id="resume" hidden>Resume</button><button id="install" class="pick" hidden>Install app</button></div>
+ <small id="help"></small>
+ <small id="credits">Unofficial, non-commercial fan project. Not affiliated with or endorsed by the channel, any driver, team or event.</small>
+</div></div>
+<div id="load">Loading the mountain… <span id="pct"></span></div>
+<script src="vendor/three-r128.min.js"></script>
+<script src="pwa.js"></script>
+<script src="game.js"></script>
+</body></html>
