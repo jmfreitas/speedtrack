@@ -1,3 +1,7 @@
+// Backfire character. weight: low-end punch; crack: sharpness of the attack; tail: how long each one
+// roars, in seconds; beat: average time between them; top: highest frequency in Hz; volume.
+const BACKFIRE = { weight: .9, crack: 1.5, tail: .022, beat: .08, top: 4600, volume: .68 };
+
 // Synthesised engine sound. No recording is used: the tables hold the relative strength of
 // each engine order (0.5, 1, 1.5 ... 24 times crank speed) for a four-cylinder race engine.
 const ENGINE_ORDERS = {
@@ -20,10 +24,9 @@ function createEngineSound(ctx, onBang = () => {}) {
   // output: saturation for body, then a compressor to keep it loud without clipping
   const master = node('Gain', { gain: 0 });
   const comp = node('DynamicsCompressor', { threshold: -16, knee: 10, ratio: 4, attack: .004, release: .12 });
-  const duck = node('Gain', { gain: 1 });               // engine steps back for a moment under each bang
-  const limiter = node('DynamicsCompressor', { threshold: -2.5, knee: 0, ratio: 20, attack: .001, release: .06 });
+    const limiter = node('DynamicsCompressor', { threshold: -2.5, knee: 0, ratio: 20, attack: .001, release: .06 });
   const out = node('Gain', { gain: .84 });
-  chain(master, comp, node('Gain', { gain: .72 }), duck, limiter, out, ctx.destination);
+  chain(master, comp, node('Gain', { gain: .72 }), limiter, out, ctx.destination);
   const curve = new Float32Array(1025);
   for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(1.9 * x + .12) - Math.tanh(.12); }
   const drive = node('WaveShaper', { curve, oversample: '2x' });
@@ -78,40 +81,61 @@ function createEngineSound(ctx, onBang = () => {}) {
     chain(lfo, depth, fl.gain); chain(n, f, fl, g, master);
     n.start(t, Math.random() * 2, len + .02); lfo.start(t); lfo.stop(t + len + .02);
   };
-  // backfire: sharp crack, mid-range blast, deep thump and an echo off the mountain.
-  // It has its own saturated path, so the engine's compressor cannot flatten it.
-  const hard = new Float32Array(1025);
-  for (let i = 0; i < 1025; i++) hard[i] = Math.tanh(3.2 * (i / 512 - 1));
-  const blast = node('WaveShaper', { curve: hard, oversample: '2x' }), blastOut = node('Gain', { gain: 1.05 });
-  chain(blast, blastOut, limiter);
-  const echo = node('Delay', { delayTime: .19 }), back = node('Gain', { gain: .3 });
-  chain(blastOut, node('BiquadFilter', { type: 'lowpass', frequency: 850 }), node('Gain', { gain: .26 }), echo, limiter);
-  chain(echo, back, echo);
-  const puff = (t, level, type, freq, Q, length) => {
-    const n = node('BufferSource', { buffer: noise }), g = node('Gain', { gain: 0 });
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(level, t + .0015); g.gain.exponentialRampToValueAtTime(.001, t + length);
-    chain(n, node('BiquadFilter', { type, frequency: freq, Q }), g, blast);
-    n.start(t, Math.random() * 2.5, length + .02);
+  // Backfires: small explosions, with no musical note in them. Each is an abrupt pressure wave (a jump,
+  // then a dip below zero), a crack, and a short roar of low noise broken up by a few smaller blasts.
+  const sr = ctx.sampleRate;
+  const makePop = size => {
+    const n = Math.ceil(.2 * sr), b = ctx.createBuffer(1, n, sr), y = b.getChannelData(0), R = Math.random;
+    const wave = (at, amp, len) => { for (let k = Math.floor(at * sr), k0 = k; k < n && k - k0 < len * 9 * sr; k++) { const u = (k - k0) / sr; y[k] += amp * (1 - u / len) * Math.exp(-1.1 * u / len); } };
+    wave(0, 1.5 * BACKFIRE.weight, .0032 * size); wave(.0011 + .001 * R(), -.7 * BACKFIRE.weight, .0021 * size);
+    for (let i = 0, m = 3 + Math.floor(R() * 4); i < m; i++) wave(.004 + .03 * R() * size, (R() < .5 ? -1 : 1) * (.25 + .5 * R()), (.0007 + .0016 * R()) * size);
+    const c1 = 1 - Math.exp(-6.283 * 1500 / size / sr), c2 = 1 - Math.exp(-6.283 * 2600 / sr), ch = 1 - Math.exp(-6.283 * 110 / sr), tail = BACKFIRE.tail * size;
+    let a = 0, a2 = 0, c = 0, h = 0, rough = 1, aim = 1;
+    for (let k = 0; k < n; k++) {
+      const u = k / sr, w = R() * 2 - 1;
+      if (k % 90 == 0) aim = .35 + 1.3 * R() * R() + .3 * R(); rough += (aim - rough) * .03;      // uneven, tearing roar
+      a += (w - a) * c1; a2 += (a - a2) * c1; c += (w - c) * c2;
+      y[k] += 2.6 * a2 * rough * (.75 * Math.exp(-u / (tail * .45)) + .25 * Math.exp(-u / (tail * 1.5))) + .95 * BACKFIRE.crack * c * Math.exp(-u / .0026);
+      h += (y[k] - h) * ch; y[k] -= h;                                                          // no rumble below 110 Hz
+    }
+    let pk = 0; for (let k = 0; k < n; k++) { y[k] = Math.tanh(1.7 * y[k]); pk = Math.max(pk, Math.abs(y[k])); }
+    for (let k = 0; k < n; k++) y[k] *= Math.min(1, (n - k) / (.04 * sr)) / pk;
+    return b;
   };
-  const bang = (t, level) => {
-    onBang(level, Math.max(0, t - ctx.currentTime));
-    const size = .8 + Math.random() * .45;                                   // every one a little different
-    puff(t, .9 * level, 'highpass', 1700, .7, .022);                         // crack
-    puff(t, 2.6 * level, 'bandpass', 620 / size, .8, .10 * size);            // blast
-    puff(t + .004, 1.5 * level, 'lowpass', 240, .9, .17 * size);             // body
-    const o = node('Oscillator', { type: 'sine' }), g = node('Gain', { gain: 0 });
-    o.frequency.setValueAtTime(190 / size, t); o.frequency.exponentialRampToValueAtTime(48, t + .11);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(1.3 * level, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + .2 * size);
-    chain(o, g, blast); o.start(t); o.stop(t + .22 * size);                  // thump
-    duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1 - .5 * Math.min(1, level), t, .003); duck.gain.setTargetAtTime(1, t + .07, .05);
+  const POPS = Array.from({ length: 12 }, (_, i) => makePop(.75 + i * .055));
+  const soft = new Float32Array(1025);
+  for (let i = 0; i < 1025; i++) soft[i] = Math.tanh(2 * (i / 512 - 1)) / Math.tanh(2);
+  const blast = node('WaveShaper', { curve: soft, oversample: '2x' }), gate = node('Gain', { gain: 1 }), blastOut = node('Gain', { gain: BACKFIRE.volume });
+  chain(blast, node('BiquadFilter', { type: 'lowpass', frequency: BACKFIRE.top, Q: .5 }), gate, blastOut, limiter);
+  // a touch of open-air reverberation, short enough to keep the pops apart
+  const ir = ctx.createBuffer(1, Math.floor(.45 * sr), sr), id = ir.getChannelData(0);
+  for (let k = 0, lp = 0; k < id.length; k++) { const u = k / sr; lp += ((Math.random() * 2 - 1) - lp) * .16; id[k] = u < .02 ? 0 : lp * Math.exp(-u / .09); }
+  const space = node('Convolver', { buffer: ir }); chain(blastOut, space, node('Gain', { gain: .16 }), limiter);
+
+  const pop = (t, level) => {
+    const n = node('BufferSource', { buffer: POPS[Math.floor(Math.random() * POPS.length)], playbackRate: .9 + Math.random() * .22 });
+    chain(n, node('Gain', { gain: level }), blast); n.start(t); onBang(level, Math.max(0, t - ctx.currentTime));
+  };
+  // one "tra-ta-ta": returns how long it lasts. Gaps and strengths are uneven on purpose; a steady,
+  // fading beat sounds like a bouncing ball.
+  const bang = (t, level, kind = 'roll') => {
+    const count = kind == 'shift' ? 2 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 4);
+    let u = t; if (kind == 'shift') pop(u, level * 1.1); else { pop(u, level * .55); u += .018 + Math.random() * .014; pop(u, level); }
+    for (let i = 1; i < count; i++) {
+      u += BACKFIRE.beat * (.45 + 1.15 * Math.random() * (Math.random() < .25 ? 1.5 : 1));
+      pop(u, level * (.45 + .6 * Math.random()));
+      if (Math.random() < .3) { u += .014 + Math.random() * .016; pop(u, level * (.5 + .5 * Math.random())); } // doubled
+    }
+    return u - t + .05;
   };
 
   let last = null, boost = 0, dumped = -9, heat = 0, overrun = 0, nextBang = 0;
   const stats = { dumps: 0, bangs: 0 };
 
-  // s: { on, mute, rpm, thr, v, slip, off, gear }, thr and slip from 0 to 1
+  // s: { on, mute, k (10900 / rev limit), rpm, thr, v, slip, off, gear }, thr and slip from 0 to 1
   const update = (s, t = ctx.currentTime) => {
-    const f = s.rpm / 120, hi = clamp((s.rpm - 6500) / 3000, 0, 1), th = s.thr, r = clamp(s.rpm / 10500, .4, 1.1);
+    const rev = s.rpm * (s.k || 1); // revs relative to this engine's limit
+    const f = s.rpm / 120, hi = clamp((rev - 6500) / 3000, 0, 1), th = s.thr, r = clamp(rev / 10500, .4, 1.1);
     for (const k in layers) set(layers[k].o.frequency, f, t, .012);
     set(fire.frequency, s.rpm / 30, t, .012);
     set(layers.low.g.gain, .33 * th * (1 - hi), t, .04); set(layers.high.g.gain, .37 * th * hi, t, .04);
@@ -124,7 +148,7 @@ function createEngineSound(ctx, onBang = () => {}) {
     const dt = last ? clamp(t - last.t, .001, .1) : .016;
 
     // boost builds with load and revs, and drops quickly off throttle
-    const goal = th * clamp((s.rpm - 4800) / 3800, 0, 1);
+    const goal = th * clamp((rev - 4800) / 3800, 0, 1);
     const before = boost; boost += (goal - boost) * (1 - Math.exp(-dt / (goal > boost ? .55 : .16)));
     set(whistle.frequency, 2300 + 4300 * boost, t, .05); set(whistle2.frequency, (2300 + 4300 * boost) * 1.503, t, .05); set(airBand.frequency, 2300 + 4300 * boost, t, .05);
     set(spool.gain, .034 * boost * boost, t, .05); set(air.gain, .42 * boost * boost, t, .05);
@@ -139,18 +163,21 @@ function createEngineSound(ctx, onBang = () => {}) {
       // lifting off with the turbo spooled opens the dump valve
       if (lift && before > .5 && t - dumped > .5) { dumpValve(t, clamp(before, .5, 1)); dumped = t; stats.dumps++; }
       // unburnt fuel only pops in a hot exhaust: hard running first, then a lift at high revs
-      heat = clamp(heat + (th > .8 && s.rpm > 7500 ? dt / 1.6 : -dt / 3.5), 0, 1);
-      if (lift && heat > .45 && s.rpm > 7800) { overrun = t + .35 + .9 * heat; nextBang = t + .1 + Math.random() * .12; }
-      if (th > .3 || s.rpm < 5600) overrun = 0;
-      if (t < overrun && t >= nextBang) { bang(t, (.45 + .55 * Math.random()) * (.7 + .3 * heat)); stats.bangs++; nextBang = t + (Math.random() < .35 ? .045 : .09 + Math.random() * .22); }
-      if (shiftDown) { if (s.rpm > 7000 && heat > .2 && th < .3) { // the big one, often doubled
-        bang(t + .02, .8 + .2 * heat); stats.bangs++;
-        if (Math.random() < .5) bang(t + .085 + Math.random() * .03, .6);
-        nextBang = Math.max(nextBang, t + .22);
+      heat = clamp(heat + (th > .8 && rev > 7500 ? dt / 1.6 : -dt / 3.5), 0, 1);
+      if (lift && heat > .45 && rev > 7800) { overrun = t + .5 + 1.5 * heat; nextBang = t + .05 + Math.random() * .08; }
+      if (th > .3 || rev < 5600) overrun = 0;
+      if (t < overrun && t >= nextBang) { // groups with a breath between them, fading as the exhaust cools
+        const len = bang(t + .01, (.62 + .3 * Math.random()) * (.65 + .35 * heat)); stats.bangs++;
+        nextBang = t + len + .16 + Math.random() * .34;
+      }
+      set(gate.gain, th > .35 ? 0 : 1, t, .02); // back on the throttle: the rest of the group is cut
+      if (shiftDown) { if (rev > 7000 && heat > .2 && th < .3) { // the big one
+        const len = bang(t + .015, .82 + .18 * heat, 'shift'); stats.bangs++;
+        nextBang = Math.max(nextBang, t + len + .14 + Math.random() * .2);
       } else burst(t, .2, 650, .08); }
     }
     last = { t, gear: s.gear, thr: th };
   };
-  update.stats = stats;
+  update.stats = stats; update.bang = bang;
   return update;
 }

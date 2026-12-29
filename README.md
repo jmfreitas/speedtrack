@@ -1,6 +1,9 @@
 # SpeedTrack
 
-A 3D mountain hill climb racing prototype that runs in the browser: 19.3 km, 1,440 m of elevation gain, and a ghost car to chase.
+A 3D racing prototype that runs in the browser, with two tracks and a ghost car to chase on each:
+
+- **Mountain climb:** 19.3 km, 1,440 m of elevation gain, in a single-seater
+- **Hill Loop:** a 20.8 km forest circuit, lap after lap, in a hypercar with a transparent cockpit
 
 ## Controls
 

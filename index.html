@@ -28,7 +28,7 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 #spd{font-size:64px;font-variant-numeric:tabular-nums}#gear{font-size:40px;color:var(--line);margin-right:10px}
 #rev{width:180px;height:8px;background:#0008;margin:2px 0 6px auto}#rev i{display:block;height:100%;width:0;background:var(--line)}
 #gg{left:12px;bottom:12px;width:92px;height:92px}
-#msg{left:0;right:0;top:27%;text-align:center;font-size:54px;white-space:pre-line}#msg.two{font-size:40px;top:20%}#msg.two::first-line{font-size:1.5em;color:#fff}#msg.bad{color:var(--bad)}#msg.good{color:var(--go)}
+#msg{left:0;right:0;top:27%;text-align:center;font-size:54px;white-space:pre-line}#msg.two{font-size:40px;top:20%}#msg.two::first-line{font-size:1.5em;color:#fff}#msg.lap{top:11%;font-size:24px}#msg.bad{color:var(--bad)}#msg.good{color:var(--go)}
 #sect{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}#sect div{background:#ffffff1f;border-radius:6px;padding:8px 10px;font-size:14px}#sect span,#sect b,#sect i{display:block;font-style:normal}#sect b{font:800 24px/1.1 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums}#sect i{font-weight:600;color:var(--go)}#sect .bad i{color:var(--bad)}
 #update{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--line);color:var(--night);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-weight:600}
 #top{position:fixed;right:10px;top:8px;display:flex;gap:6px}#top button{background:#0d1b2ecc;color:#fff;font-size:15px;padding:0 12px}
@@ -47,7 +47,7 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 #go{background:var(--line);font-size:26px;min-height:58px;padding:0 34px}
 #chart{width:100%;height:150px;display:block}
 #credits{margin-top:8px}small{font-size:13px;opacity:.85;display:block}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);font:700 26px "Saira Condensed",sans-serif;text-align:center}
+#load{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--night);font:700 26px "Saira Condensed",sans-serif;text-align:center}
 @media(max-height:480px){#clock{font-size:30px}#spd{font-size:48px}#map{width:170px}.pedal{height:92px;bottom:12px!important}#pt{height:120px}.t #gauge{right:50%;margin-right:-90px}#knob{bottom:24px}.t #gg{top:96px;width:74px;height:74px}#msg{font-size:40px}#menu h1{font-size:34px}#menu{padding:12px 20px}#menu p,#menu .row{margin-bottom:8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -64,17 +64,20 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 <div id="menu" hidden><div>
  <div id="update" role="status" hidden><span>A new version is available.</span><button id="reload">Update now</button></div>
  <h1 id="title">SpeedTrack</h1>
- <p id="lead">A 19.3 km mountain climb with 1,440 m of elevation gain. The translucent blue car replays the 8:29.497 reference run.</p>
+ <p id="lead"></p>
  <div id="res" hidden><div id="sect"></div><canvas id="chart"></canvas><small>Speed by distance: white is you, yellow is the reference run.</small></div>
+ <div class="row" id="tracks" role="group" aria-label="Track"></div>
  <div class="row" id="starts" role="group" aria-label="Starting point"></div>
  <div class="row" id="opts"></div>
  <div class="row"><button id="go">Race</button><button id="resume" hidden>Resume</button><button id="install" class="pick" hidden>Install app</button></div>
  <small id="help"></small>
  <small id="credits">Unofficial, non-commercial fan project. Not affiliated with or endorsed by the channel, any driver, team or event. <span id="build"></span></small>
 </div></div>
-<div id="load">Loading the mountain… <span id="pct"></span></div>
+<div id="load"><span><span id="loadmsg">Loading… </span><span id="pct"></span></span></div>
 <script src="vendor/three-r128.min.js"></script>
 <script src="pwa.js"></script>
 <script src="sound.js"></script>
+<script src="tracks.js"></script>
+<script src="cars.js"></script>
 <script src="game.js"></script>
 </body></html>
