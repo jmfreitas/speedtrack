@@ -57,8 +57,8 @@ const TRACKS = {
   },
   bike: {
     name: 'Bike Trial', key: 'bike-', data: 'bike.json', terrain: 'bike-terrain.json', loop: false, bike: true,
-    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 6 minutes. The layout is an approximation.',
-    loading: 'Loading the woods…', ref: 359.5, z0: 540, near: .08,
+    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 4:05. The layout is an approximation.',
+    loading: 'Loading the woods…', ref: 245, z0: 540, near: .08,
     sectors: [790, 1390, 1930],
     starts: [['Start line', 0], ['Single track', 790], ['Stream', 1040], ['First climb', 1370], ['Last climb', 2150]],
     sky: 0xa3b0bb, haze: 0xc6cdd1, fog: [30, 620], chartMax: 16, marks: [0, 20, 40],
@@ -66,7 +66,7 @@ const TRACKS = {
     asphalt: '#7a6650', centreLine: false, rocks: 0, forest: 2600, half: 1.5, shoulder: 2,
     car: { // two-stroke enduro bike. Each surface: grip, drag (m/s²), roughness, and the pace (m/s) it can take before the bike starts to shake
       model: 'bike', wb: 1.48, a: .74, b: .74, kz2: 1, mu: .8, aero: 0, B: 10, C: 1.4, vmax: 21, gmax: 1.2, loose: .55,
-      surface: [{ mu: .84, drag: .25, rough: .18, pace: 13.8 }, { mu: .8, drag: .45, rough: .35, pace: 9.2 }, { mu: .62, drag: 1.5, rough: .8, pace: 5.2 }, { mu: .8, drag: .7, rough: .6, pace: 6.8 }, { mu: .68, drag: .6, rough: .7, pace: 7.2 }],
+      surface: [{ mu: .84, drag: .25, rough: .18, pace: 14.5 }, { mu: .8, drag: .45, rough: .35, pace: 10.5 }, { mu: .62, drag: 1.5, rough: .8, pace: 6.2 }, { mu: .8, drag: .7, rough: .6, pace: 7.8 }, { mu: .68, drag: .6, rough: .7, pace: 8.4 }],
       ratio: [1150, 820, 620, 500, 420, 360], up: 8600, down: 5200, idle: 1700, clutch: 4600,
       full: [[0, .85], [4, .9], [8, .78], [12, .55], [16, .34], [20, .14], [24, -.05]],
       coast: v => .06 + .008 * v, brake: v => .8,

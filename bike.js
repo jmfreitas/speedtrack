@@ -58,7 +58,7 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
   function step(dt, inp, locate) {
     const sf = surf(), along = Math.cos(st.psi - at(hd, st.s));
     if (st.h == null) { st.h = st.gz = st.z = wheels(st.s, st.lat); st.pitch = Math.atan(slopeAt(st.s, st.lat) * along); }
-    const out = Math.max(0, Math.abs(st.lat) - K.w[st.i]), touch = st.h - st.gz < DROOP, mu = sf.mu * (out > .3 ? .8 : 1);
+    const out = Math.max(0, Math.abs(st.lat) - K.w[st.i]), touch = st.h - st.gz < DROOP, mu = sf.mu * (out > .3 ? .85 : 1) * (1 - .12 * st.wob);
     st.steer += clamp(inp.steer - st.steer, -dt * 6, dt * 6); st.thr += clamp(inp.thr - st.thr, -dt * 9, dt * 6); st.brk += clamp(inp.brk - st.brk, -dt * 12, dt * 9);
     const v = Math.max(st.vx, 0), slope = clamp(slopeAt(st.s, st.lat) * along, -.9, .9), c0 = 1 / Math.sqrt(1 + slope * slope);
 
@@ -67,7 +67,7 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
     if (touch) {
       const want = st.shift > 0 ? -.05 * G : lerp(-CAR.coast(v), table(CAR.full, v), st.thr) * G, cap = mu * G * c0 * .95;
       drive = Math.min(want, cap); st.spin = clamp((want - cap * .92) / (.35 * G), 0, 1) * st.thr;
-      a = drive - G * slope * c0 - st.brk * Math.min(.85, mu) * G * c0 * Math.min(1, v / .6) - (sf.drag + out * .5) * Math.min(1, v / 2) - .004 * v * v;
+      a = drive - G * slope * c0 - st.brk * Math.min(.85, mu) * G * c0 * Math.min(1, v / .6) - (sf.drag + out * .5) * Math.min(1, v / 2) - .004 * v * v - Math.max(0, v / sf.pace - 1.1) * 7; // above its pace, rough ground slows the bike
       if (st.thr > .2 && v < 1.6) a = Math.max(a, .8 * st.thr); // feet down, paddling: never stuck on a climb
     } else { a = -.003 * v * v; st.spin = st.thr * .5; }
     st.shift = Math.max(0, st.shift - dt);
@@ -79,9 +79,9 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
     let fy = clamp(-st.vy * 16, -hold, hold);
     const sg = Math.sign(st.lat), f = (sg > 0 ? K.l : K.r)[st.i];
     if (touch && out > 0) fy -= sg * along * f * G * .75 * Math.min(1, out / .5); // banks push you back, drops pull
-    // rough ground: riding over its pace shakes the bike more and more
-    st.wob = clamp(st.wob + (touch ? (v / sf.pace > 1.1 ? (v / sf.pace - 1.1) * 1.6 : -.55) : -.2) * dt, 0, 1.2);
-    if (touch) st.r += (Math.random() - .5) * dt * (8 * st.wob * st.wob + sf.rough * Math.min(1, v / 6) * 2.5) * 6;
+    // rough ground: riding over its pace shakes the bike, which costs a little grip but never throws you by itself
+    st.wob = clamp(st.wob + (touch ? (clamp((v / sf.pace - 1.1) * 2, 0, 1) - st.wob) * 3 : -st.wob) * dt, 0, 1);
+    if (touch) st.r += (Math.random() - .5) * dt * (2.5 * st.wob + sf.rough * Math.min(1, v / 6) * 2.5) * 6;
     st.vx += (a + st.r * st.vy) * dt; st.vy += (fy - st.r * st.vx) * dt; if (st.vx < 0) st.vx = 0; if (st.vx < .4 && !inp.thr) st.vy *= 1 - 8 * dt;
     st.ax = lerp(st.ax, touch ? a + G * slope * c0 : 0, dt * 14); st.ay = lerp(st.ay, touch ? fy : 0, dt * 18);
     st.psi += st.r * dt; const c = Math.cos(st.psi), n = Math.sin(st.psi); st.x += (st.vx * c - st.vy * n) * dt; st.y += (st.vx * n + st.vy * c) * dt; locate();
@@ -90,7 +90,7 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
     const rise = v * clamp(slopeAt(st.s, st.lat, .6), -.9, .9) * along; st.gz += rise * dt; st.gz += (wheels(st.s, st.lat) - st.gz) * Math.min(1, dt * 22); const g1 = st.gz;
     st.vz -= G * dt; st.h += st.vz * dt;
     if (st.h <= g1) {
-      const hit = rise - st.vz, before = Math.max(st.air > 0 ? Math.min(rise, 0) : st.vz, 0); if (st.air > .12) { st.hit = clamp(hit / 9, 0, 1); st.jump = st.air; const off = st.pitch - Math.atan(slope); if (hit > 9.5 || Math.abs(off) > .85) crash('Crash'); }
+      const hit = rise - st.vz, before = Math.max(st.air > 0 ? Math.min(rise, 0) : st.vz, 0); if (st.air > .12) { st.hit = clamp(hit / 9, 0, 1); st.jump = st.air; const off = st.pitch - Math.atan(slope); if (hit > 11 || Math.abs(off) > 1) crash('Crash'); }
       else if (hit > 2.2) st.hit = Math.max(st.hit, clamp((hit - 2.2) / 14, 0, .35));
       st.h = g1; st.vz = rise > before ? before + (rise - before) * Math.min(1, dt * ABSORB) : rise; st.air = 0;
     } else if (st.h - g1 > DROOP) st.air += dt;
@@ -106,12 +106,12 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
     st.lean += (clamp(Math.atan(v * st.r / G) * 1.05 + (Math.random() - .5) * st.wob * .5, -.95, .95) - st.lean) * Math.min(1, dt * 9);
 
     // ways to fall off
-    if (Math.abs(st.vy) > 5 && touch) crash('Low side'); if (st.wob >= 1.15) crash('Lost it');
+    if (Math.abs(st.vy) > 6.5 && touch) crash('Low side');
     const { wall, drop } = limits(st.i, sg);
     if (Math.abs(st.lat) > wall) {
       if (drop) { if (Math.abs(st.lat) > wall + .5) crash('Off the trail', true); }
       else { const H = at(hd, st.s), nx = -Math.sin(H) * sg, ny = Math.cos(H) * sg, ov = Math.abs(st.lat) - wall; st.x -= nx * ov; st.y -= ny * ov; const wx = st.vx * c - st.vy * n, wy = st.vx * n + st.vy * c, vn = wx * nx + wy * ny;
-        if (vn > 5.5) crash('Into the bushes'); if (vn > 0) { const X = wx - nx * vn * 1.15, Y = wy - ny * vn * 1.15, k = 1 - clamp(vn / 9, .02, .5); st.vx = Math.max(0, (X * c + Y * n) * k); st.vy = (-X * n + Y * c) * k; let e = H - st.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); st.psi += e * .12; st.hit = Math.max(st.hit, clamp(vn / 8, 0, .8)); } }
+        if (vn > 7) crash('Into the bushes'); if (vn > 0) { const X = wx - nx * vn * 1.15, Y = wy - ny * vn * 1.15, k = 1 - clamp(vn / 9, .02, .5); st.vx = Math.max(0, (X * c + Y * n) * k); st.vy = (-X * n + Y * c) * k; let e = H - st.psi; e = Math.atan2(Math.sin(e), Math.cos(e)); st.psi += e * .12; st.hit = Math.max(st.hit, clamp(vn / 8, 0, .8)); } }
     }
     // gearbox
     const R = CAR.ratio; if (st.shift <= 0 && touch) { const rp = v * R[st.gear - 1]; if (rp > CAR.up && st.gear < R.length) { st.gear++; st.shift = .06; } else if (st.gear > 1 && v * R[st.gear - 2] < CAR.down - st.thr * 300) st.gear--; }
