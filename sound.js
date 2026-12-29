@@ -59,27 +59,71 @@ function createEngineSound(ctx) {
     chain(s, node('BiquadFilter', { type: 'lowpass', frequency: freq, Q: 1.5 }), g, master);
     s.start(t, Math.random() * 2.5, length + .02);
   };
-  let last = null;
+  // turbo: whistle that follows boost, plus air rushing through the compressor
+  const whistle = node('Oscillator', { type: 'sine' }), whistle2 = node('Oscillator', { type: 'sine' });
+  const spool = node('Gain', { gain: 0 }), air = node('Gain', { gain: 0 }), airBand = node('BiquadFilter', { type: 'bandpass', frequency: 3000, Q: 5 });
+  whistle.start(); whistle2.start(); chain(whistle, spool, master); chain(whistle2, node('Gain', { gain: .4 }), spool); chain(src, airBand, air, master);
+
+  // dump valve: a falling rush of air that flutters as the pressure drops
+  const dumpValve = (t, power) => {
+    const len = .28 + .3 * power, n = node('BufferSource', { buffer: noise }), f = node('BiquadFilter', { type: 'bandpass', Q: 1.6 });
+    const g = node('Gain', { gain: 0 }), fl = node('Gain', { gain: 1 }), lfo = node('Oscillator', { type: 'sine' }), depth = node('Gain', { gain: .42 });
+    f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(1300, t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.95 * power, t + .018); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    lfo.frequency.setValueAtTime(34, t); lfo.frequency.linearRampToValueAtTime(19, t + len);
+    chain(lfo, depth, fl.gain); chain(n, f, fl, g, master);
+    n.start(t, Math.random() * 2, len + .02); lfo.start(t); lfo.stop(t + len + .02);
+  };
+  // backfire: a crack of noise on top of a short low thump
+  const bang = (t, level) => {
+    burst(t, level, 1100 + Math.random() * 1500, .05 + Math.random() * .05);
+    const o = node('Oscillator', { type: 'triangle' }), g = node('Gain', { gain: 0 });
+    o.frequency.setValueAtTime(170 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(55, t + .09);
+    g.gain.setValueAtTime(level * .8, t); g.gain.exponentialRampToValueAtTime(.001, t + .11);
+    chain(o, g, master); o.start(t); o.stop(t + .12);
+  };
+
+  let last = null, boost = 0, dumped = -9, heat = 0, overrun = 0, nextBang = 0;
+  const stats = { dumps: 0, bangs: 0 };
 
   // s: { on, rpm, thr, v, slip, off, gear }, thr and slip from 0 to 1
-  return (s, t = ctx.currentTime) => {
+  const update = (s, t = ctx.currentTime) => {
     const f = s.rpm / 120, hi = clamp((s.rpm - 6500) / 3000, 0, 1), th = s.thr, r = clamp(s.rpm / 10500, .4, 1.1);
     for (const k in layers) set(layers[k].o.frequency, f, t, .012);
     set(fire.frequency, s.rpm / 30, t, .012);
-    set(layers.low.g.gain, .33 * th * (1 - hi), t); set(layers.high.g.gain, .37 * th * hi, t);
-    set(layers.off.g.gain, .28 * (1 - th) * (.6 + .4 * r), t);
-    set(tone.frequency, 1500 + 2600 * th + 1500 * r, t); set(body.gain, 3 + 3 * th, t);
+    set(layers.low.g.gain, .33 * th * (1 - hi), t, .04); set(layers.high.g.gain, .37 * th * hi, t, .04);
+    set(layers.off.g.gain, .28 * (1 - th) * (.6 + .4 * r), t, .04);
+    set(tone.frequency, 1500 + 2600 * th + 1500 * r, t, .04); set(body.gain, 3 + 3 * th, t);
     const load = (.45 + .55 * th) * r * r;
     set(roar.gain, .50 * load, t); set(growl.gain, .88 * load, t); set(rasp.gain, .85 * load, t); set(hiss.gain, .26 * load, t); set(rumble.gain, 1.5 * load, t);
     set(wind.gain, .00003 * s.v * s.v, t, .1); set(tyre.gain, .55 * s.slip * s.slip, t, .05); set(gravel.gain, s.off ? .5 * Math.min(1, s.v / 20) : 0, t, .05);
     set(master.gain, s.on ? .85 : 0, t, .05);
+    const dt = last ? clamp(t - last.t, .001, .1) : .016;
+
+    // boost builds with load and revs, and drops quickly off throttle
+    const goal = th * clamp((s.rpm - 4800) / 3800, 0, 1);
+    const before = boost; boost += (goal - boost) * (1 - Math.exp(-dt / (goal > boost ? .55 : .16)));
+    set(whistle.frequency, 2300 + 4300 * boost, t, .05); set(whistle2.frequency, (2300 + 4300 * boost) * 1.503, t, .05); set(airBand.frequency, 2300 + 4300 * boost, t, .05);
+    set(spool.gain, .034 * boost * boost, t, .05); set(air.gain, .42 * boost * boost, t, .05);
+
     if (s.on && last) {
-      const dt = clamp(t - last.t, .001, .1);
-      if (s.gear > last.gear) { cut.gain.cancelScheduledValues(t); cut.gain.setValueAtTime(.12, t); cut.gain.setTargetAtTime(1, t + .045, .012); burst(t + .04, .8, 900, .09); }
-      else if (s.gear < last.gear) burst(t, .45, 700, .08);
-      if (last.thr > .5 && th <= .5 && s.rpm > 7000) last.pops = t + .55;
-      if (t < last.pops && Math.random() < dt * 16) burst(t, .25 + Math.random() * .4, 700 + Math.random() * 1300, .035 + Math.random() * .04);
+      const shiftUp = s.gear > last.gear, shiftDown = s.gear < last.gear, lift = last.thr > .45 && th <= .45;
+      if (shiftUp) { // a brief dip, not a gap
+        cut.gain.cancelScheduledValues(t); cut.gain.setTargetAtTime(.74, t, .012); cut.gain.setTargetAtTime(1, t + .05, .035);
+        burst(t + .02, .22, 800, .08);
+        if (before > .85 && t - dumped > 1.2) { dumpValve(t + .01, .28); dumped = t; }
+      }
+      // lifting off with the turbo spooled opens the dump valve
+      if (lift && before > .5 && t - dumped > .5) { dumpValve(t, clamp(before, .5, 1)); dumped = t; stats.dumps++; }
+      // unburnt fuel only pops in a hot exhaust: hard running first, then a lift at high revs
+      heat = clamp(heat + (th > .8 && s.rpm > 7500 ? dt / 1.6 : -dt / 3.5), 0, 1);
+      if (lift && heat > .45 && s.rpm > 7800) { overrun = t + .35 + .9 * heat; nextBang = t + .1 + Math.random() * .12; }
+      if (th > .3 || s.rpm < 5600) overrun = 0;
+      if (t < overrun && t >= nextBang) { bang(t, (.35 + .55 * Math.random()) * (.6 + .4 * heat)); stats.bangs++; nextBang = t + (Math.random() < .35 ? .045 : .09 + Math.random() * .22); }
+      if (shiftDown) { if (s.rpm > 7600 && heat > .3 && th < .3) { bang(t + .03, .6); stats.bangs++; } else burst(t, .2, 650, .08); }
     }
-    last = { t, gear: s.gear, thr: th, pops: last ? last.pops : 0 };
+    last = { t, gear: s.gear, thr: th };
   };
+  update.stats = stats;
+  return update;
 }

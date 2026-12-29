@@ -189,18 +189,18 @@ function sound(){if(!eng)return;const run=st.vx>6?Math.abs(Math.atan2(st.vy,st.v
 // ---------- Game state ----------
 const STARTS=[['Start line',0],['Hairpins, km 9',8950],['Above the trees, km 13',12900],['Final stretch, km 17',16700]].map(([n,s])=>[n,s+LINE]);
 // standing start: lead = still before the timing line, tl = time since 'Go!'
-let lead=false,tl=0,gridS=0,runT=0,runA=0,gOff=0,ct=[],goal=0,coolT=0,endT=0;
+let lead=false,tl=0,gridS=0,runT=0,runA=0,gOff=0,ct=[],splitMsg=null,goal=0,coolT=0,endT=0;
 let mode='menu',time=0,t0=0,startS=0,sel=0,count=0,view=0,line=true,trace=[],fallT=0,shake=0,done=false,gcam=!matchMedia('(prefers-reduced-motion:reduce)').matches;
 const VIEWS=['onboard','chase','nose'],unit={k:3.6,n:'km/h'};
 let store={};try{store=JSON.parse(localStorage.getItem('speedtrack1')||'{}')||{}}catch{}
 const save=()=>{try{localStorage.setItem('speedtrack1',JSON.stringify(store))}catch{}};
 if(store.mph){unit.k=2.23694;unit.n='mph'}if('assist'in store)assist=store.assist;if('line'in store)line=store.line;if('gcam'in store)gcam=store.gcam;if(store.view)view=store.view;
 const say=(t,ms,cls='')=>{const m=$('msg');m.textContent=t;m.className='hud n '+(t.includes&&t.includes('\n')?'two ':'')+cls;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('msg').textContent='',ms)};
-function start(){audio();startS=STARTS[sel][1];t0=at(K.gt,startS);time=t0;{const v=at(K.gv,startS),L=clamp(v*v/15,25,LINE-20);gridS=startS-L;runT=2*L/v;runA=v/runT}place(gridS,0,-2.1);lead=true;tl=0;gOff=0;trace=[];ct=[];goal=0;done=false;count=3;mode='run';cz=null;$('menu').hidden=true;$('hud').hidden=false;$('touch').hidden=!touch;document.body.classList.toggle('t',touch);say('3')}
+function start(){audio();startS=STARTS[sel][1];t0=at(K.gt,startS);time=t0;{const v=at(K.gv,startS),L=clamp(v*v/15,25,LINE-20);gridS=startS-L;runT=2*L/v;runA=v/runT}place(gridS,0,-2.1);lead=true;tl=0;gOff=0;trace=[];ct=[];splitMsg=null;goal=0;done=false;count=3;mode='run';cz=null;$('menu').hidden=true;$('hud').hidden=false;$('touch').hidden=!touch;document.body.classList.toggle('t',touch);say('3')}
 function recover(){if(lead){place(gridS,0,-2.1);cz=null;return}const s=Math.max(startS,st.s-4);place(s,14);cz=null}
 function pause(){if(mode!='run')return;mode='pause';panel('Paused','You are at '+fmt(time)+', km '+((st.s-LINE)/1000).toFixed(1)+'.',true)}
 const sign=(d,n=2)=>(d<0?'−':'+')+Math.abs(d).toFixed(n);
-function split(){const i=ct.length;if(i<SECT.length&&st.s>=SECT[i]){ct.push(SECT[i]>startS?time:null);if(SECT[i]>startS&&i<3)say('Sector '+(i+1)+'\n'+sign(time-at(K.gt,SECT[i]))+' s',2200,time>at(K.gt,SECT[i])?'bad':'good')}}
+function split(){const i=ct.length;if(i<SECT.length&&st.s>=SECT[i]){ct.push(SECT[i]>startS?time:null);if(SECT[i]>startS&&i<3){const d=time-at(K.gt,SECT[i]);splitMsg={text:'Sector '+(i+1)+'  '+sign(d)+' s',bad:d>0,until:time+5}}}}
 // crossing the line: the clock stops, the car keeps rolling to the summit under autopilot
 function finish(){goal=time;mode='cool';coolT=0;const d=goal-VIDEO;say(fmt(goal)+'\n'+sign(d)+' s',0,d>0?'bad':'good');$('touch').hidden=true;$('top').hidden=true}
 function parked(){mode='end';endT=0;done=false;orb0=st.psi+Math.PI;$('hud').hidden=true}
@@ -230,7 +230,7 @@ const gc=$('gg').getContext('2d');
 let gi=0;const ghostS=t=>{if(K.gt[gi]>t)gi=0;while(gi<N-2&&K.gt[gi+1]<t)gi++;return(gi+clamp((t-K.gt[gi])/(K.gt[gi+1]-K.gt[gi]||1),0,1))*DS};
 // the ghost launches from a standstill too, then blends into its recorded times after the line
 const ghostNow=()=>{if(lead)return tl<runT?gridS+runA*tl*tl/2:ghostS(t0+tl-runT);return ghostS(time+gOff*Math.max(0,1-(time-t0)/Math.max(4,2*Math.abs(gOff))))};
-let hudT=0;function hud(gs){if(hudT++%3)return;$('clock').textContent=fmt(mode=='cool'?goal:time);const d=mode=='cool'?goal-VIDEO:time-at(K.gt,st.s);$('delta').textContent=lead?'':(d>=0?'+':'−')+Math.abs(d).toFixed(2)+' s';$('delta').style.color=d>0?'var(--bad)':'var(--go)';$('where').textContent=(clamp(st.s-LINE,0,FIN-LINE)/1000).toFixed(1)+' km · '+Math.round(at(K.z,st.s)).toLocaleString('en-US')+' m';
+let hudT=0;function hud(gs){if(hudT++%3)return;$('clock').textContent=fmt(mode=='cool'?goal:time);const d=mode=='cool'?goal-VIDEO:time-at(K.gt,st.s);$('delta').textContent=lead?'':(d>=0?'+':'−')+Math.abs(d).toFixed(2)+' s';$('delta').style.color=d>0?'var(--bad)':'var(--go)';{const m=splitMsg&&mode=='run'&&time<splitMsg.until?splitMsg:null,w=$('where');w.className=m?(m.bad?'split bad':'split good'):'';if(m){w.textContent=m.text;}else w.textContent=(clamp(st.s-LINE,0,FIN-LINE)/1000).toFixed(1)+' km · '+Math.round(at(K.z,st.s)).toLocaleString('en-US')+' m';}
  $('spd').textContent=Math.round(st.vx*unit.k);$('unit').textContent=unit.n;$('gear').textContent=st.gear;const rv=$('rev').firstElementChild;rv.style.width=clamp((st.rpm-4000)/7000*100,0,100)+'%';rv.style.background=st.rpm>10300?'var(--bad)':'var(--line)';
  mapC.clearRect(0,0,460,230);mapC.drawImage(mapB,0,0);for(const[s,k]of[[gs,'#59c7ff'],[st.s,'#ffc72c']]){mapC.fillStyle=k;mapC.strokeStyle='#0d1b2e';mapC.lineWidth=3;mapC.beginPath();mapC.arc(mx(at(K.x,s)),my(at(K.y,s)),9,0,7);mapC.fill();mapC.stroke()}
  gc.clearRect(0,0,184,184);gc.fillStyle='#0d1b2e99';gc.beginPath();gc.arc(92,92,90,0,7);gc.fill();gc.strokeStyle='#fff6';gc.lineWidth=2;for(const r of[1,2]){gc.beginPath();gc.arc(92,92,r*36,0,7);gc.stroke()}gc.fillStyle='#ffc72c';gc.beginPath();gc.arc(92+clamp(st.ay/G,-2.4,2.4)*36,92+clamp(st.ax/G,-2.4,2.4)*36,10,0,7);gc.fill()}
