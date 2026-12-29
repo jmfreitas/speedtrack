@@ -1,7 +1,7 @@
 // Offline support. Files come from the network first, so updates show up right
 // away when online; the cached copy is used when offline.
-const CACHE = 'speedtrack-v1';
-const FILES = ['./', 'index.html', 'game.js', 'pwa.js', 'track.json', 'terrain.json', 'manifest.webmanifest',
+const CACHE = 'speedtrack-v2';
+const FILES = ['./', 'index.html', 'game.js', 'sound.js', 'pwa.js', 'track.json', 'terrain.json', 'manifest.webmanifest',
   'vendor/three-r128.min.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
