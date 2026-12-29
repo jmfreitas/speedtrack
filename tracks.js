@@ -1,6 +1,8 @@
 // Everything that differs between tracks: data files, scenery, car figures, starting points.
 const TRACKS = {
   hill: {
+    kind: 'Hill climb, 19.3 km', art: 'art/hill.webp',
+    outline: 'M4,11 7,12 7,15 8,17 10,19 10,21 12,23 14,25 16,27 17,29 20,30 20,32 22,33 22,36 24,38 27,38 29,37 30,36 32,38 32,40 33,41 34,41 36,43 37,45 38,45 41,45 43,45 44,46 46,46 46,47 48,47 51,47 53,48 54,49 54,46 53,45 52,43 52,41 53,43 56,43 58,42 58,42 59,41 61,40 61,41 62,41 62,42 63,45 64,44 66,44 69,44 71,43 73,41 75,41 78,41 80,40 83,40 83,37 82,34 84,34 86,33 87,31 89,31 92,31 95,30 96,28 96,26 94,28 91,28 93,27', // the course seen from above, for the menu
     name: 'Mountain climb', key: '', data: 'track.json', terrain: 'terrain.json', loop: false,
     lead: 'A 19.3 km mountain climb with 1,440 m of elevation gain. The translucent blue car replays the 8:29.497 reference run.',
     loading: 'Loading the mountain…', ref: 509.497, z0: 2800, near: .4,
@@ -18,6 +20,8 @@ const TRACKS = {
     }
   },
   loop: {
+    kind: 'Circuit, 20.8 km', art: 'art/loop.webp',
+    outline: 'M41,55 38,54 36,56 33,55 30,54 28,53 26,50 23,48 22,46 22,42 22,39 21,36 20,33 17,32 20,30 22,28 24,26 25,22 26,20 29,18 31,15 29,13 28,11 30,8 33,8 35,9 38,9 40,7 43,6 46,5 49,4 49,7 50,10 53,11 56,11 60,12 62,14 65,13 68,11 70,12 68,14 70,13 73,12 74,9 77,9 79,11 81,13 82,15 83,18 80,18 78,21 78,24 76,26 74,29 71,30 68,31 65,31 66,33 68,35 67,37 64,39 61,41 58,42 55,44 53,46 50,47 47,49 45,52 43,54 41,56Z', // the course seen from above, for the menu
     name: 'Hill Loop', key: 'loop-', data: 'loop.json', terrain: 'loop-terrain.json', loop: true,
     lead: 'A 20.8 km forest circuit with over 300 m between its lowest and highest points. Lap after lap, against a 5:19.546 reference run.',
     loading: 'Loading the forest…', ref: 319.546, z0: 280, near: .3,
@@ -36,6 +40,8 @@ const TRACKS = {
     }
   },
   island: {
+    kind: 'Rally stage, 10.4 km', art: 'art/island.webp',
+    outline: 'M6,25 4,27 4,28 6,28 8,29 10,28 11,27 14,26 16,27 18,27 20,26 22,26 24,26 26,27 28,28 30,26 32,26 33,25 35,26 38,27 40,26 41,28 43,28 44,30 44,33 45,31 45,33 46,35 46,38 46,40 47,42 47,41 49,39 51,38 53,39 55,39 55,37 57,37 57,40 59,40 60,38 60,35 60,33 61,32 63,31 64,30 64,28 63,26 63,24 65,23 67,21 67,21 68,22 67,24 70,24 72,24 74,23 76,23 78,24 80,24 82,23 85,23 87,22 89,21 91,20 94,20 96,18 96,18 94,18 91,18', // the course seen from above, for the menu
     name: 'Island Rally', key: 'island-', data: 'island.json', terrain: 'island-terrain.json', loop: false, rally: true,
     lead: 'A 10.4 km rally stage from one side of a mountainous Atlantic island to the other: up to the pass, down into the next valley. Narrow road, real corners. The reference run (7:51) is approximate.',
     loading: 'Loading the island…', ref: 471.2, z0: 300, near: .12,
@@ -56,9 +62,11 @@ const TRACKS = {
     }
   },
   bike: {
+    kind: 'Enduro, 2.5 km', art: 'art/bike.webp',
+    outline: 'M42,17 43,15 44,12 46,11 49,10 51,10 54,9 56,9 57,7 58,5 61,4 63,5 64,7 63,10 65,12 67,12 69,15 69,17 70,20 72,22 73,25 72,27 69,27 67,29 66,31 68,33 69,36 68,38 68,40 69,43 69,46 69,49 69,51 68,54 65,54 62,54 60,55 58,56 56,55 53,54 51,52 50,51 48,49 46,48 43,49 40,50 38,52 36,53 33,54 31,56 29,54 28,52 29,49 29,46 28,44 27,42 29,40 31,39 34,39 35,36 37,35 37,32 37,29 36,27 38,25 38,22 38,20 39,18 41,15 42,13', // the course seen from above, for the menu
     name: 'Bike Trial', key: 'bike-', data: 'bike.json', terrain: 'bike-terrain.json', loop: false, bike: true,
-    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 3:20. The layout is an approximation.',
-    loading: 'Loading the woods…', ref: 200, z0: 540, near: .08,
+    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 3:24. The layout is an approximation.',
+    loading: 'Loading the woods…', ref: 204.0, z0: 540, near: .08,
     sectors: [790, 1390, 1930],
     starts: [['Start line', 0], ['Single track', 790], ['Stream', 1040], ['First climb', 1370], ['Last climb', 2150]],
     sky: 0xa3b0bb, haze: 0xc6cdd1, fog: [30, 620], chartMax: 16, marks: [0, 20, 40],

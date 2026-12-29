@@ -40,8 +40,28 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 #pb{right:104px;bottom:118px}#pt{right:12px;bottom:118px;height:150px}#ph{right:104px;bottom:248px;height:62px;font-size:14px;text-align:center}.pedal.on{background:var(--line);color:var(--night)}
 .t #gg{bottom:auto;top:112px}
 #notes{left:0;right:0;top:64px;display:flex;justify-content:center;align-items:center;gap:7px;font-size:15px;white-space:nowrap}@media(max-width:560px) and (orientation:portrait){#notes{top:216px}}#notes b{background:#0d1b2ecc;border-radius:5px;padding:5px 8px;font-size:17px;opacity:.85}#notes b:first-child{font-size:24px;opacity:1}#notes b.mid{color:var(--line)}#notes b.hard{color:var(--bad)}
-#menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;padding:20px;touch-action:pan-y;background:linear-gradient(#0d1b2e00 15%,#0d1b2ee0 62%,#0d1b2e)}
-#menu>div{width:100%;max-width:640px;margin-top:auto}
+#menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;padding:20px;touch-action:pan-y;background:linear-gradient(#0d1b2e59,#0d1b2ee6 45%,#0d1b2e)}
+#menu>div{width:100%;max-width:820px;margin-top:auto}
+#menu section{margin:0 0 20px}#menu h2{font-size:22px;margin:0 0 8px}
+/* events: tickets with a picture of the machine and its course */
+#tracks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.event{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;aspect-ratio:8/7;padding:10px 12px;overflow:hidden;border-radius:4px;color:#fff;background:var(--night) top center/100% auto no-repeat}
+.event::before{content:"";position:absolute;inset:0;background:linear-gradient(#0d1b2e00 38%,#0d1b2ef2 74%)}
+.event>*{position:relative}.event b{font-size:21px;line-height:1.05}.event span{font:400 13px/1.35 Saira,sans-serif}.event em{font:600 13px/1.35 Saira,sans-serif;color:var(--line)}
+.event svg{position:absolute;right:10px;bottom:10px;width:21%;height:auto;overflow:visible}.event path{fill:none;stroke:#fff;stroke-width:4;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 1px 1.5px #000a)}
+.event[aria-pressed=true]{box-shadow:0 0 0 4px var(--line)}.event[aria-pressed=true] path{stroke:var(--line);stroke-width:5}
+/* starting point: positions along the course's own height profile */
+#profile{display:block;width:100%;height:64px;cursor:pointer}
+#starts{display:flex;flex-wrap:wrap;gap:4px 18px}
+.from{display:flex;align-items:center;gap:8px;background:none;color:#fff;padding:0 2px;font:600 15px/1 Saira,sans-serif}.from::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid #fff;flex:none}
+.from[aria-checked=true]{color:var(--line)}.from[aria-checked=true]::before{border-color:var(--line);background:var(--line);box-shadow:inset 0 0 0 3px var(--night)}
+/* assists: on and off switches */
+#opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 28px}
+.aid{display:flex;align-items:center;justify-content:space-between;background:none;color:#fff;padding:0;border-radius:0;border-bottom:1px solid #ffffff2e;font:400 16px/1.2 Saira,sans-serif}
+.aid::after{content:"";width:40px;height:22px;border-radius:11px;flex:none;background:radial-gradient(circle 8px at 11px 50%,#fff 96%,#0000) #ffffff3d}
+.aid[aria-checked=true]::after{background:radial-gradient(circle 8px at 29px 50%,var(--night) 96%,#0000) var(--line)}
+#menu #acts{position:sticky;bottom:-20px;margin:0 -20px 10px;padding:12px 20px 16px;background:linear-gradient(#0d1b2e00,#0d1b2e 35%)}#menu #acts.up{position:static;background:none;padding-top:0}#menu h1{margin-bottom:14px!important}
+@media(max-width:640px){#tracks{grid-template-columns:repeat(2,minmax(0,1fr))}.event{aspect-ratio:6/5}#go{flex:1}}
 #menu h1{font-size:clamp(44px,12vw,72px);margin:0 0 8px}#menu p{margin:0 0 14px;max-width:56ch}
 #menu .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .pick{background:#ffffff24;color:#fff}.pick[aria-pressed=true]{background:#fff;color:var(--night)}
@@ -49,7 +69,7 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 #chart{width:100%;height:150px;display:block}
 #credits{margin-top:8px}#credits a{color:inherit}small{font-size:13px;opacity:.85;display:block}
 #load{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--night);font:700 26px "Saira Condensed",sans-serif;text-align:center}
-@media(max-height:480px){#clock{font-size:30px}#spd{font-size:48px}#map{width:170px}.pedal{height:92px;bottom:12px!important}#pt{height:120px}#ph{bottom:112px!important;height:52px}.t #gauge{right:50%;margin-right:-90px}#knob{bottom:24px}.t #gg{top:96px;width:74px;height:74px}#msg{font-size:40px}#menu h1{font-size:34px}#menu{padding:12px 20px}#menu p,#menu .row{margin-bottom:8px}}
+@media(max-height:480px){#clock{font-size:30px}#spd{font-size:48px}#map{width:170px}.pedal{height:92px;bottom:12px!important}#pt{height:120px}#ph{bottom:112px!important;height:52px}.t #gauge{right:50%;margin-right:-90px}#knob{bottom:24px}.t #gg{top:96px;width:74px;height:74px}#msg{font-size:40px}#menu h1{font-size:34px}#menu{padding:12px 20px}#menu p,#menu .row{margin-bottom:8px}#menu section{margin-bottom:14px}#menu #acts{bottom:-12px;margin-bottom:6px;padding:8px 20px 12px}#go{min-height:46px;font-size:22px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <canvas id="view"></canvas>
@@ -68,10 +88,10 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
  <h1 id="title">SpeedTrack</h1>
  <p id="lead"></p>
  <div id="res" hidden><div id="sect"></div><canvas id="chart"></canvas><small>Speed by distance: white is you, yellow is the reference run.</small></div>
- <div class="row" id="tracks" role="group" aria-label="Track"></div>
- <div class="row" id="starts" role="group" aria-label="Starting point"></div>
- <div class="row" id="opts"></div>
- <div class="row"><button id="go">Race</button><button id="resume" hidden>Resume</button><button id="install" class="pick" hidden>Install app</button></div>
+ <section aria-labelledby="h-event"><h2 id="h-event">Event</h2><div id="tracks" role="group" aria-labelledby="h-event"></div></section>
+ <section aria-labelledby="h-start"><h2 id="h-start">Start from</h2><canvas id="profile" aria-hidden="true"></canvas><div id="starts" role="radiogroup" aria-labelledby="h-start"></div></section>
+ <section aria-labelledby="h-aids"><h2 id="h-aids">Assists and view</h2><div id="opts"></div></section>
+ <div class="row" id="acts"><button id="go">Race</button><button id="resume" hidden>Resume</button><button id="install" class="pick" hidden>Install app</button></div>
  <small id="help"></small>
  <small id="credits">Unofficial, non-commercial fan project. Not affiliated with or endorsed by the channel, any driver, team or event. Island Rally road data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Bike Trial elevation: EU-DEM, Copernicus data funded by the EU. <span id="build"></span></small>
 </div></div>
