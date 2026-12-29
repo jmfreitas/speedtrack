@@ -44,24 +44,37 @@ function buildBike(THREE, paint, ghost) {
   return g;
 }
 
+// Wet mud in the stream bed: patches that wander from side to side, always leaving firm ground on one of them.
+// c is the middle of the patch and w its half width, in metres. Used for both the drawing and the riding.
+function mudAt(K, i) {
+  if (K.sf[i] != 2) return { c: 0, w: 0 };
+  const w = .12 + .85 * Math.sin(i * .15 + .6) * Math.sin(i * .034 + 1) + .12 * Math.sin(i * .9);
+  return { c: .8 * Math.sin(i * .052), w: Math.min(.95, Math.max(0, w)) };
+}
+
 // Riding model. The rider balances the bike by himself; what is left to you is speed, line, throttle on the
 // climbs and attitude in the air. w holds the track functions the model needs.
 function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limits, G, DS, N, crash }) {
-  const S = CAR.surface, surf = () => S[K.sf[st.i]];
+  const S = CAR.surface, surf = () => S[K.sf[st.i]], mud = Array.from({ length: N }, (_, i) => mudAt(K, i));
+  // 0 on firm ground, 1 in the middle of the mud
+  const inMud = () => { const m = mud[st.i]; return m.w > .05 ? clamp((m.w - Math.abs(st.lat - m.c)) / .18, 0, 1) : 0; };
+  // the easy line: round the mud, through the wider gap
+  const aim = new Float32Array(N); { const q = mud.map((m, i) => { if (m.w < .12) return 0; const L = K.w[i] - m.c - m.w, R = K.w[i] + m.c - m.w; return L > R ? m.c + m.w + L * .45 : m.c - m.w - R * .45; }); for (let i = 0; i < N; i++) { let a = 0, n = 0; for (let j = -5; j <= 5; j++) { a += q[clamp(i + j, 0, N - 1)]; n++; } aim[i] = a / n; } }
   const slopeAt = (s, lat, e = .7) => (groundZ(s + e, lat) - groundZ(s - e, lat)) / (2 * e);
   const turn = v => Math.min(v / 1.7 + .7, 2.6, 1.12 * surf().mu * G / Math.max(v, 1) + .15); // highest turning rate
   // Ground under the bike: the mean of both wheels. Small steps in the surface are taken up by the suspension,
   // so they move the bike smoothly and never throw it; upward speed can only come from riding up a slope.
   // Obstacles. Upright, the bike rolls over almost anything; the more it leans, the smaller the thing that
-  // takes the front wheel away: about 28 cm at 12 degrees, 13 cm at 25, 5 cm at 40. Speed makes it worse.
-  const HOLD = .56, LEAN = .3, cell = 2, grid = new Map(), key = (a, b) => a * 100003 + b;
+  // takes the front wheel away: about 40 cm at 12 degrees, 18 cm at 25, 8 cm at 40, all at 30 km/h. At 50 km/h it takes half
+  // of that; at walking pace the bike climbs over almost anything.
+  const HOLD = .78, LEAN = .3, cell = 2, grid = new Map(), key = (a, b) => a * 100003 + b;
   solid.forEach((o, n) => { const k = key(Math.floor(o[0] / cell), Math.floor(o[1] / cell)); (grid.get(k) || grid.set(k, []).get(k)).push(n); });
-  const limit = lean => HOLD * ease() * Math.exp(-Math.abs(lean) / LEAN), pace = v => clamp(v / 7, .35, 1.25);
+  const limit = lean => HOLD * ease() * (1 - .2 * st.wob) * Math.exp(-Math.abs(lean) / LEAN), pace = v => clamp(Math.pow(v / 8.5, 1.4), .2, 2.4); // speed counts as much as lean
   let lastHit = -1, lastLog = -1;
   const strike = (h, v, text) => { // returns after a fall, a scare or nothing
     const risk = h * pace(v) / limit(st.lean);
     if (risk > 1) { st.hit = Math.max(st.hit, .8); crash(text); return; }
-    st.hit = Math.max(st.hit, clamp(h * 1.6 * pace(v) + risk * .15, 0, .5)); st.vx *= 1 - clamp(h * .35, 0, .12);
+    st.hit = Math.max(st.hit, clamp(h * 1.6 * pace(v) + risk * .15, 0, .5)); st.vx *= 1 - clamp(h * .18, 0, .06);
     if (risk > .45) { st.wob = Math.max(st.wob, risk * .8); st.r += (Math.random() < .5 ? -1 : 1) * risk * .7; } // the bars kick: a warning
   };
   function obstacles(dt, v, touch) {
@@ -69,10 +82,10 @@ function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, 
     if (!touch || v < 1.5 || st.grace) { st.mud = 0; return; }
     const x = st.x + Math.cos(st.psi) * .7, y = st.y + Math.sin(st.psi) * .7, a = Math.floor(x / cell), b = Math.floor(y / cell);
     for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const n of grid.get(key(i, j)) || []) { const o = solid[n]; if (n != lastHit && Math.hypot(o[0] - x, o[1] - y) < o[2] * .8 + .06) { lastHit = n; strike(o[3], v, o[4] == 'log' ? 'Slipped on a log' : 'Hit a rock'); if (st.fall) return; } }
-    for (const [i, h] of K.logs) if (i != lastLog && Math.abs(st.s + .7 - i) < .25) { lastLog = i; strike(h * .3, v, 'Slipped on a log'); if (st.fall) return; }
+    for (const [i, h] of K.logs) if (i != lastLog && Math.abs(st.s + .7 - i) < .25) { lastLog = i; strike(h * .27, v, 'Slipped on a log'); if (st.fall) return; }
     if (lastLog >= 0 && Math.abs(st.s - lastLog) > 3) lastLog = -1;
     // wet mud gives way under a leaning bike, after a moment
-    const slick = K.sf[st.i] == 2 && Math.abs(st.lat) < .8 ? .062 * pace(v) / limit(st.lean) : 0; st.mud = Math.max(0, (st.mud || 0) + (slick > 1 ? dt : -3 * dt)); if (st.mud > .1) st.wob = Math.max(st.wob, .6); if (st.mud > .32) crash('Slid in the mud');
+    const slick = inMud() > .4 ? .18 * pace(v) / limit(st.lean) : 0; st.mud = Math.max(0, (st.mud || 0) + (slick > 1 ? dt : -3 * dt)); if (st.mud > .1) st.wob = Math.max(st.wob, .6); if (st.mud > .22) crash('Slid in the mud');
   }
   const DROOP = .1, ABSORB = 14, wheels = (s, lat) => (groundZ(s + .6, lat) + groundZ(s - .6, lat)) / 2;
   const reset = () => Object.assign(st, { h: null, gz: 0, z: 0, vz: 0, air: 0, pitch: 0, wheelie: 0, wr: 0, lean: 0, wob: 0, mud: 0, grace: 1.2, down: '', jump: 0 });
@@ -80,7 +93,7 @@ function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, 
   function step(dt, inp, locate) {
     const sf = surf(), along = Math.cos(st.psi - at(hd, st.s));
     if (st.h == null) { st.h = st.gz = st.z = wheels(st.s, st.lat); st.pitch = Math.atan(slopeAt(st.s, st.lat) * along); }
-    const out = Math.max(0, Math.abs(st.lat) - K.w[st.i]), touch = st.h - st.gz < DROOP, mu = sf.mu * (out > .3 ? .85 : 1) * (1 - .12 * st.wob);
+    const out = Math.max(0, Math.abs(st.lat) - K.w[st.i]), touch = st.h - st.gz < DROOP, wet = touch ? inMud() : 0, mu = sf.mu * (out > .3 ? .85 : 1) * (1 - .3 * wet);
     st.steer += clamp(inp.steer - st.steer, -dt * 6, dt * 6); st.thr += clamp(inp.thr - st.thr, -dt * 9, dt * 6); st.brk += clamp(inp.brk - st.brk, -dt * 12, dt * 9);
     const v = Math.max(st.vx, 0), slope = clamp(slopeAt(st.s, st.lat) * along, -.9, .9), c0 = 1 / Math.sqrt(1 + slope * slope);
 
@@ -89,7 +102,7 @@ function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, 
     if (touch) {
       const want = st.shift > 0 ? -.05 * G : lerp(-CAR.coast(v), table(CAR.full, v), st.thr) * G, cap = mu * G * c0 * .95;
       drive = Math.min(want, cap); st.spin = clamp((want - cap * .92) / (.35 * G), 0, 1) * st.thr;
-      a = drive - G * slope * c0 - st.brk * Math.min(.85, mu) * G * c0 * Math.min(1, v / .6) - (sf.drag + out * .5) * Math.min(1, v / 2) - .004 * v * v - Math.max(0, v / sf.pace - 1.1) * 7; // above its pace, rough ground slows the bike
+      a = drive - G * slope * c0 - st.brk * Math.min(.85, mu) * G * c0 * Math.min(1, v / .6) - (sf.drag + out * .5) * Math.min(1, v / 2) - .004 * v * v - wet * (1.2 + .32 * v) * Math.min(1, v / 2); // mud holds the bike back, but only where there is mud
       if (st.thr > .2 && v < 1.6) a = Math.max(a, .8 * st.thr); // feet down, paddling: never stuck on a climb
     } else { a = -.003 * v * v; st.spin = st.thr * .5; }
     st.shift = Math.max(0, st.shift - dt);
@@ -101,9 +114,9 @@ function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, 
     let fy = clamp(-st.vy * 16, -hold, hold);
     const sg = Math.sign(st.lat), f = (sg > 0 ? K.l : K.r)[st.i];
     if (touch && out > 0) fy -= sg * along * f * G * .75 * Math.min(1, out / .5); // banks push you back, drops pull
-    // rough ground: riding over its pace shakes the bike, which costs a little grip but never throws you by itself
+    // rough ground: riding over its pace shakes the bike, which makes every rock, log and patch of mud more dangerous
     st.wob = clamp(st.wob + (touch ? (clamp((v / sf.pace - 1.1) * 2, 0, 1) - st.wob) * 3 : -st.wob) * dt, 0, 1);
-    if (touch) st.r += (Math.random() - .5) * dt * (2.5 * st.wob + sf.rough * Math.min(1, v / 6) * 2.5) * 6;
+    if (touch) st.r += (Math.random() - .5) * dt * (2.5 * st.wob + sf.rough * Math.min(1, v / 6) * 2.5 + wet * Math.min(14, v) * .9) * 6; // the bike squirms in the mud, more so with speed
     st.vx += (a + st.r * st.vy) * dt; st.vy += (fy - st.r * st.vx) * dt; if (st.vx < 0) st.vx = 0; if (st.vx < .4 && !inp.thr) st.vy *= 1 - 8 * dt;
     st.ax = lerp(st.ax, touch ? a + G * slope * c0 : 0, dt * 14); st.ay = lerp(st.ay, touch ? fy : 0, dt * 18);
     st.psi += st.r * dt; const c = Math.cos(st.psi), n = Math.sin(st.psi); st.x += (st.vx * c - st.vy * n) * dt; st.y += (st.vx * n + st.vy * c) * dt; locate();
@@ -144,12 +157,12 @@ function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, 
 
   // target speeds: surface pace, corners, and a braking zone before each
   const vt = new Float32Array(N);
-  for (let i = 0; i < N; i++) { const q = S[K.sf[i]]; let k = 1e-4; for (let j = -1; j <= 2; j++) k = Math.max(k, Math.abs(kp[clamp(i + j, 0, N - 1)])); vt[i] = Math.min(q.pace * .93, Math.sqrt(.5 * q.mu * G / k)); }
+  for (let i = 0; i < N; i++) { const q = S[K.sf[i]]; let k = 1e-4; for (let j = -1; j <= 2; j++) k = Math.max(k, Math.abs(kp[clamp(i + j, 0, N - 1)])); vt[i] = Math.min(q.pace * .9, Math.sqrt(.5 * q.mu * G / k)); }
   for (let i = N - 2; i >= 0; i--) { const dz = (K.z[i + 1] - K.z[i]) / DS; vt[i] = Math.min(vt[i], Math.sqrt(vt[i + 1] ** 2 + 2 * Math.max(1.2, 3.6 + clamp(dz, -.4, .3) * G * .8) * DS)); }
   function auto() {
-    const v = st.vx, L = 1.7 + .38 * v, s = st.s + L; let e = Math.atan2(at(K.y, s) - st.y, at(K.x, s) - st.x) - st.psi - Math.atan2(st.vy, Math.max(v, 3)) * .6; e = Math.atan2(Math.sin(e), Math.cos(e));
+    const v = st.vx, L = 1.7 + .38 * v, s = st.s + L; let e = Math.atan2(at(K.y, s) + Math.cos(at(hd, s)) * at(aim, s) - st.y, at(K.x, s) - Math.sin(at(hd, s)) * at(aim, s) - st.x) - st.psi - Math.atan2(st.vy, Math.max(v, 3)) * .6; e = Math.atan2(Math.sin(e), Math.cos(e));
     const x = at(vt, st.s + v * .12) - v;
     return { steer: clamp(2 * Math.max(v, 1.5) * Math.sin(e) / L / turn(v), -1, 1), thr: st.air > .05 ? .3 : clamp(x * .7 + .3, 0, 1) * (st.wheelie > .5 ? .2 : 1), brk: st.air > .05 ? 0 : clamp(-x * .5 - .1, 0, 1) };
   }
-  return { step, auto, vt, reset };
+  return { step, auto, vt, reset, aim, mud };
 }

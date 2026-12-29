@@ -65,8 +65,8 @@ const TRACKS = {
     kind: 'Enduro, 2.5 km', art: 'art/bike.webp',
     outline: 'M42,17 43,15 44,12 46,11 49,10 51,10 54,9 56,9 57,7 58,5 61,4 63,5 64,7 63,10 65,12 67,12 69,15 69,17 70,20 72,22 73,25 72,27 69,27 67,29 66,31 68,33 69,36 68,38 68,40 69,43 69,46 69,49 69,51 68,54 65,54 62,54 60,55 58,56 56,55 53,54 51,52 50,51 48,49 46,48 43,49 40,50 38,52 36,53 33,54 31,56 29,54 28,52 29,49 29,46 28,44 27,42 29,40 31,39 34,39 35,36 37,35 37,32 37,29 36,27 38,25 38,22 38,20 39,18 41,15 42,13', // the course seen from above, for the menu
     name: 'Bike Trial', key: 'bike-', data: 'bike.json', terrain: 'bike-terrain.json', loop: false, bike: true,
-    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 3:24. The layout is an approximation.',
-    loading: 'Loading the woods…', ref: 204.0, z0: 540, near: .08,
+    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 3:15. The layout is an approximation.',
+    loading: 'Loading the woods…', ref: 195, z0: 540, near: .08,
     sectors: [790, 1390, 1930],
     starts: [['Start line', 0], ['Single track', 790], ['Stream', 1040], ['First climb', 1370], ['Last climb', 2150]],
     sky: 0xa3b0bb, haze: 0xc6cdd1, fog: [30, 620], chartMax: 16, marks: [0, 20, 40],
@@ -74,9 +74,9 @@ const TRACKS = {
     asphalt: '#7a6650', centreLine: false, rocks: 0, forest: 2600, half: 1.5, shoulder: 2,
     car: { // two-stroke enduro bike. Each surface: grip, drag (m/s²), roughness, and the pace (m/s) it can take before the bike starts to shake
       model: 'bike', wb: 1.48, a: .74, b: .74, kz2: 1, mu: .8, aero: 0, B: 10, C: 1.4, vmax: 21, gmax: 1.2, loose: .55,
-      surface: [{ mu: .84, drag: .25, rough: .18, pace: 14.5 }, { mu: .8, drag: .45, rough: .35, pace: 10.5 }, { mu: .62, drag: 1.5, rough: .8, pace: 6.2 }, { mu: .8, drag: .7, rough: .6, pace: 7.8 }, { mu: .68, drag: .6, rough: .7, pace: 8.4 }],
+      surface: [{ mu: .9, drag: .2, rough: .18, pace: 15.5 }, { mu: .85, drag: .3, rough: .3, pace: 11.5 }, { mu: .76, drag: .4, rough: .55, pace: 8.5 }, { mu: .84, drag: .5, rough: .5, pace: 9 }, { mu: .75, drag: .45, rough: .6, pace: 9 }],
       ratio: [1150, 820, 620, 500, 420, 360], up: 8600, down: 5200, idle: 1700, clutch: 4600,
-      full: [[0, .85], [4, .9], [8, .78], [12, .55], [16, .34], [20, .14], [24, -.05]],
+      full: [[0, .95], [4, 1], [8, .92], [12, .7], [16, .47], [20, .24], [24, .02]],
       coast: v => .06 + .008 * v, brake: v => .8,
       eye: [0, 1.6, .3], nose: [0, 1.16, -.72], look: -.2,
       sound: { turbo: false, strokes: 2, backfire: false, orders: { low: [0,0.63,0,1,0,0.69,0,0.74,0,0.47,0,0.33,0,0.22,0,0.16,0,0.12,0,0.09,0,0.07,0,0.05,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], high: [0,0.63,0.0,1.15,0.0,0.793,0.0,0.851,0.0,0.54,0.0,0.38,0.0,0.286,0.0,0.208,0.0,0.156,0.0,0.117,0.0,0.091,0.0,0.065,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0], off: [0.0,0.504,0.0,0.8,0.0,0.38,0.0,0.407,0.0,0.259,0.0,0.182,0.0,0.121,0.0,0.088,0.0,0.066,0.0,0.05,0.0,0.039,0.0,0.028,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0] } }

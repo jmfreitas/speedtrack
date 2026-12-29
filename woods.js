@@ -1,7 +1,7 @@
 // Woodland scenery for the off-road track: bare spring trees, leaf litter, a muddy stream, fallen logs,
 // barrier tape and a few spectators. Everything is generated from the track data.
 const TRAIL = { // colours per surface: road, trail, stream, loose climb, gravel
-  tone: [0x8a6a4b, 0x74563d, 0x665c50, 0x85603f, 0x8f8069], edge: [0x7a5f42, 0x5f5136, 0x5d5444, 0x70563a, 0x7c6f58]
+  tone: [0x8a6a4b, 0x74563d, 0x857867, 0x85603f, 0x8f8069], edge: [0x7a5f42, 0x5f5136, 0x5d5444, 0x70563a, 0x7c6f58]
 };
 function buildWoods(o) {
   const { THREE, S, K, TR, chunks, hd, kp, Z0, N, DS, F, PRE, sideH, shAt, roadDist, wide, hf, lam, merge, blob, rnd, clamp, lerp, sst, Tn } = o;
@@ -32,7 +32,7 @@ function buildWoods(o) {
       for (let k = 0; k < 4; k++) for (const [u, dy] of [[k / 4, 0], [k / 4, .1], [(k + 1) / 4, .1], [(k + 1) / 4, 0]]) { const sag = .16 * 4 * u * (1 - u); p.push(lerp(A[0], B[0], u), lerp(A[1], B[1], u) - sag + dy, lerp(A[2], B[2], u)); uv.push((i + u * (j - i)) / 1.1, dy * 10); } for (let k = 0; k < 4; k++) { id.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; } }
     if (!p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(id); g.computeVertexNormals(); grp.add(furniture(new THREE.Mesh(g, mat))); };
 
-  const waterM = new THREE.MeshPhongMaterial({ color: 0x86755c, shininess: 40, specular: 0x3a4044, transparent: true, opacity: .62, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const waterM = new THREE.MeshPhongMaterial({ color: 0x33251a, shininess: 14, specular: 0x14181a, transparent: true, opacity: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const ch of chunks) {
     const d = ch.detail = new THREE.Group(); ch.grp.add(d); const T = [[], [], []], iv = [], fe = [], sc = [], le = [], st = [], lo = [], pp = crew.map(() => []);
     const put = (i, q, off, list, z, y = 0, sy = 1, clear = 0) => { const sg = q ? -1 : 1, j = rnd() * DS, x = K.x[i] - Math.sin(hd[i]) * sg * off + Math.cos(hd[i]) * j, yy = K.y[i] + Math.cos(hd[i]) * sg * off + Math.sin(hd[i]) * j; if (roadDist(x, yy) < shAt(i) + clear) return false; V.set(x, sideH(i, q, off) - Z0 + y, -yy); list.push(M.compose(V, Q.setFromAxisAngle(up, rnd() * 6.3), SC.set(z, z * sy, z)).clone()); return true; };
@@ -44,18 +44,18 @@ function buildWoods(o) {
       if (rnd() < (sf == 0 || sf == 3 ? .16 : .04)) put(i, q, lerp(sh + 1.4, Math.min(room, sh + 8), rnd()), sc, .6 + rnd() * .8, -.1, 1, 1.1);
       if (rnd() < (sf == 2 ? .1 : .3)) put(i, q, lerp(sh + .5, Math.min(room, sh + 7), rnd()), le, .5 + rnd() * .9, .0, 1, .4);
       if (rnd() < [.05, .06, .3, .16, .28][sf]) { const zs = .1 + rnd() * rnd() * .42; put(i, q, lerp(sh + .15, Math.min(room, sh + 2.5), rnd()), st, zs, 0, .75, .1) && note(zs, zs * .75, 'rock'); }
-      if (rnd() < [.006, .022, 0, .025, .07][sf]) { // loose stones on the trail itself, away from the middle line
+      if (rnd() < [.005, .015, 0, .018, .045][sf]) { // loose stones on the trail itself, away from the middle line
         const t = (q ? -1 : 1) * K.w[i] * (.45 + .5 * rnd()), z = .09 + rnd() * .13; V.set(K.x[i] - Math.sin(hd[i]) * t, K.z[i] - Z0, -(K.y[i] + Math.cos(hd[i]) * t)); st.push(M.compose(V, Q.setFromAxisAngle(up, rnd() * 6), SC.set(z * 1.1, z * .8, z)).clone()); note(z, z * .8, 'rock'); }
-      if (sf == 2 && q == 0) for (let k = 0; k < 2; k++) if (rnd() < .75) { const t = (rnd() * 2 - 1) * K.w[i], j = rnd(), z = .12 + rnd() * .24; V.set(K.x[i] - Math.sin(hd[i]) * t + Math.cos(hd[i]) * j, K.z[i] - Z0 - z * .16, -(K.y[i] + Math.cos(hd[i]) * t + Math.sin(hd[i]) * j)); st.push(M.compose(V, Q.setFromAxisAngle(up, rnd() * 6), SC.set(z * 1.3, z * .36, z)).clone()); note(z, z * .2, 'rock'); } // slabs in the stream bed
+      if (sf == 2 && q == 0) for (let k = 0; k < 2; k++) if (rnd() < .38) { const t = (rnd() * 2 - 1) * K.w[i], j = rnd(), z = .12 + rnd() * .24; V.set(K.x[i] - Math.sin(hd[i]) * t + Math.cos(hd[i]) * j, K.z[i] - Z0 - z * .16, -(K.y[i] + Math.cos(hd[i]) * t + Math.sin(hd[i]) * j)); st.push(M.compose(V, Q.setFromAxisAngle(up, rnd() * 6), SC.set(z * 1.3, z * .36, z)).clone()); note(z, z * .2, 'rock'); } // slabs in the stream bed
       if (sf == 2 && rnd() < .16) { const L = 1.5 + rnd() * 3, r = .05 + rnd() * .11, off = sh + .8 + rnd() * 1.6; if (off < room) { const [x, y, z] = pointAt(i, q, off, r * .8 + rnd() * .3); if (roadDist(x, -z) > sh + .55) lo.push(M.compose(V.set(x, y, z), Q.setFromEuler(E.set((rnd() - .5) * .3, hd[i] + Math.PI / 2 + (rnd() - .5) * .5, 0)), SC.set(r, r, L)).clone()); const ax = new THREE.Vector3(0, 0, 1).applyQuaternion(Q); for (let u = -L / 2; u <= L / 2; u += .35) solid.push([x + ax.x * u, -(z + ax.z * u), r + .12, r * 1.6, 'log']); } }
       if (sf == 3 && rnd() < .13 && room > sh + 4.5 && Math.abs(f) < 1) put(i, q, sh + 3 + rnd() * 1.5, pp[rnd() * 5 | 0], .95 + rnd() * .15, 0, 1, 2.2);
     }
     for (let k = 0; k < 3; k++) inst(d, tree[k], T[k]); inst(d, ivy, iv); inst(d, fern, fe); inst(d, scrub, sc); inst(d, leafPile, le); inst(d, stone, st); inst(d, log, lo); pp.forEach((l, k) => inst(d, crew[k], l));
     // tape
     for (let a = ch.c0; a < ch.c1; a += 16) { const m = Math.min(N - 1, a + 8), sf = K.sf[m]; let q = kp[m] > 0 ? 1 : 0, b = Math.min(ch.c1, a + 16); const want = sf == 3 || (Math.abs(kp[m]) > .035 && sf != 2) || rnd() < .12; if (!want) continue; for (const e of sf == 3 ? [0, 1] : [q]) if (Math.min(wide[e][a], wide[e][b], wide[e][m]) > shAt(m) + 2) tape(ch.grp, a, b, e, shAt(m) + 1.7, tapeM[sf == 3 ? 1 : 0]); }
-    // water running down the middle of the stream bed
-    let run = []; const flush = () => { if (run.length > 2) { const p = [], id = []; run.forEach((i, k) => { const c = Math.sin(i * .23) * .35, w = Math.max(.04, .3 + .34 * Math.sin(i * .41 + 1) * Math.sin(i * .13) + .16 * Math.sin(i * 1.3)); for (const e of [1, -1]) { const t = c + e * w; p.push(K.x[i] - Math.sin(hd[i]) * t, K.z[i] - Z0 + .03, -(K.y[i] + Math.cos(hd[i]) * t)); } if (k) { const a = 2 * k - 2; id.push(a, a + 1, a + 3, a, a + 3, a + 2); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); ch.grp.add(furniture(new THREE.Mesh(g, waterM))); } run = []; };
-    for (let i = ch.c0; i <= ch.c1; i++) { if (K.sf[i] == 2) run.push(i); else flush(); } flush();
+    // wet mud in the stream bed: exactly where the bike bogs down
+    let run = []; const flush = () => { if (run.length > 2) { const p = [], id = []; run.forEach((i, k) => { const { c, w } = mudAt(K, i); for (const e of [1, -1]) { const t = c + e * w; p.push(K.x[i] - Math.sin(hd[i]) * t, K.z[i] - Z0 + .03, -(K.y[i] + Math.cos(hd[i]) * t)); } if (k) { const a = 2 * k - 2; id.push(a, a + 1, a + 3, a, a + 3, a + 2); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); ch.grp.add(furniture(new THREE.Mesh(g, waterM))); } run = []; };
+    for (let i = ch.c0; i <= ch.c1; i++) { if (mudAt(K, i).w > .04) run.push(i); else flush(); } flush();
   }
   if (stakes.length) { const g = new THREE.CylinderGeometry(.022, .025, 1.25, 5); g.translate(0, -.3, 0); const m = furniture(new THREE.InstancedMesh(g, lam({ color: 0x6b5a45 }), stakes.length)); stakes.forEach(([p], i) => m.setMatrixAt(i, M.makeTranslation(p[0], p[1], p[2]))); S.add(m); }
 
