@@ -1,8 +1,8 @@
 // Offline support. When online, every file is revalidated with the server, so a new
 // version is picked up on the next load. The cached copy is used when offline or when
 // the network takes too long. There is no version number to bump by hand.
-const CACHE = 'speedtrack-v7';
-const FILES = ['./', 'index.html', 'game.js', 'sound.js', 'pwa.js', 'tracks.js', 'cars.js', 'track.json', 'terrain.json', 'loop.json', 'loop-terrain.json', 'island.json', 'island-terrain.json', 'manifest.webmanifest',
+const CACHE = 'speedtrack-v8';
+const FILES = ['./', 'index.html', 'game.js', 'sound.js', 'pwa.js', 'tracks.js', 'cars.js', 'bike.js', 'woods.js', 'track.json', 'terrain.json', 'loop.json', 'loop-terrain.json', 'island.json', 'island-terrain.json', 'bike.json', 'bike-terrain.json', 'manifest.webmanifest',
   'vendor/three-r128.min.js', 'icons/racing-192.png', 'icons/racing-512.png'];
 const PATIENCE = 5000; // ms
 

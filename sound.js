@@ -11,9 +11,9 @@ const ENGINE_ORDERS = {
 };
 
 // onBang(level, delay) is called for every backfire, so the flames match the sound
-// voice: optional { turbo: false, orders } for engines other than the default
+// voice: optional { turbo, orders, strokes, backfire } for engines other than the default
 function createEngineSound(ctx, onBang = () => {}, voice = {}) {
-  const orders = voice.orders || ENGINE_ORDERS, TURBO = voice.turbo === false ? 0 : 1;
+  const orders = voice.orders || ENGINE_ORDERS, TURBO = voice.turbo === false ? 0 : 1, FIRE = voice.strokes == 2 ? 60 : 30, BANGS = voice.backfire !== false;
   const power = a => Math.sqrt(a.reduce((t, x) => t + x * x, 0));
   const node = (type, props = {}) => {
     const n = ctx['create' + type]();
@@ -140,7 +140,7 @@ function createEngineSound(ctx, onBang = () => {}, voice = {}) {
     const rev = s.rpm * (s.k || 1); // revs relative to this engine's limit
     const f = s.rpm / 120, hi = clamp((rev - 6500) / 3000, 0, 1), th = s.thr, r = clamp(rev / 10500, .4, 1.1);
     for (const k in layers) set(layers[k].o.frequency, f, t, .012);
-    set(fire.frequency, s.rpm / 30, t, .012);
+    set(fire.frequency, s.rpm / FIRE, t, .012);
     set(layers.low.g.gain, .33 * th * (1 - hi), t, .04); set(layers.high.g.gain, .37 * th * hi, t, .04);
     set(layers.off.g.gain, .28 * (1 - th) * (.6 + .4 * r), t, .04);
     set(tone.frequency, 1500 + 2600 * th + 1500 * r, t, .04); set(body.gain, 3 + 3 * th, t);
@@ -168,13 +168,13 @@ function createEngineSound(ctx, onBang = () => {}, voice = {}) {
       // unburnt fuel only pops in a hot exhaust: hard running first, then a lift at high revs
       heat = clamp(heat + (th > .8 && rev > 7500 ? dt / 1.6 : -dt / 3.5), 0, 1);
       if (lift && heat > .45 && rev > 7800) { overrun = t + .5 + 1.5 * heat; nextBang = t + .05 + Math.random() * .08; }
-      if (th > .3 || rev < 5600) overrun = 0;
+      if (th > .3 || rev < 5600 || !BANGS) overrun = 0;
       if (t < overrun && t >= nextBang) { // groups with a breath between them, fading as the exhaust cools
         const len = bang(t + .01, (.62 + .3 * Math.random()) * (.65 + .35 * heat) * (TURBO ? 1 : .8)); stats.bangs++;
         nextBang = t + len + .16 + Math.random() * .34;
       }
       set(gate.gain, th > .35 ? 0 : 1, t, .02); // back on the throttle: the rest of the group is cut
-      if (shiftDown) { if (rev > 7000 && heat > .2 && th < .3) { // the big one
+      if (shiftDown) { if (BANGS && rev > 7000 && heat > .2 && th < .3) { // the big one
         const len = bang(t + .015, .82 + .18 * heat, 'shift'); stats.bangs++;
         nextBang = Math.max(nextBang, t + len + .14 + Math.random() * .2);
       } else burst(t, .2, 650, .08); }
