@@ -50,12 +50,15 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
   const S = CAR.surface, surf = () => S[K.sf[st.i]];
   const slopeAt = (s, lat, e = .7) => (groundZ(s + e, lat) - groundZ(s - e, lat)) / (2 * e);
   const turn = v => Math.min(v / 1.7 + .7, 2.6, 1.12 * surf().mu * G / Math.max(v, 1) + .15); // highest turning rate
-  const reset = () => Object.assign(st, { h: null, vz: 0, air: 0, pitch: 0, wheelie: 0, wr: 0, lean: 0, wob: 0, down: '', jump: 0 });
+  // Ground under the bike: the mean of both wheels. Small steps in the surface are taken up by the suspension,
+  // so they move the bike smoothly and never throw it; upward speed can only come from riding up a slope.
+  const DROOP = .1, ABSORB = 14, wheels = (s, lat) => (groundZ(s + .6, lat) + groundZ(s - .6, lat)) / 2;
+  const reset = () => Object.assign(st, { h: null, gz: 0, z: 0, vz: 0, air: 0, pitch: 0, wheelie: 0, wr: 0, lean: 0, wob: 0, down: '', jump: 0 });
 
   function step(dt, inp, locate) {
-    const sf = surf(), along = Math.cos(st.psi - at(hd, st.s)), g0 = groundZ(st.s, st.lat);
-    if (st.h == null) { st.h = g0; st.pitch = Math.atan(slopeAt(st.s, st.lat) * along); }
-    const out = Math.max(0, Math.abs(st.lat) - K.w[st.i]), touch = st.h - g0 < .1, mu = sf.mu * (out > .3 ? .8 : 1);
+    const sf = surf(), along = Math.cos(st.psi - at(hd, st.s));
+    if (st.h == null) { st.h = st.gz = st.z = wheels(st.s, st.lat); st.pitch = Math.atan(slopeAt(st.s, st.lat) * along); }
+    const out = Math.max(0, Math.abs(st.lat) - K.w[st.i]), touch = st.h - st.gz < DROOP, mu = sf.mu * (out > .3 ? .8 : 1);
     st.steer += clamp(inp.steer - st.steer, -dt * 6, dt * 6); st.thr += clamp(inp.thr - st.thr, -dt * 9, dt * 6); st.brk += clamp(inp.brk - st.brk, -dt * 12, dt * 9);
     const v = Math.max(st.vx, 0), slope = clamp(slopeAt(st.s, st.lat) * along, -.9, .9), c0 = 1 / Math.sqrt(1 + slope * slope);
 
@@ -84,13 +87,14 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
     st.psi += st.r * dt; const c = Math.cos(st.psi), n = Math.sin(st.psi); st.x += (st.vx * c - st.vy * n) * dt; st.y += (st.vx * n + st.vy * c) * dt; locate();
 
     // height: free fall, stopped by the ground. Leaving a lip is simply the ground dropping away
-    const g1 = groundZ(st.s, st.lat), rise = clamp((g1 - g0) / dt, -9, 7);
+    const rise = v * clamp(slopeAt(st.s, st.lat, .6), -.9, .9) * along; st.gz += rise * dt; st.gz += (wheels(st.s, st.lat) - st.gz) * Math.min(1, dt * 22); const g1 = st.gz;
     st.vz -= G * dt; st.h += st.vz * dt;
     if (st.h <= g1) {
-      const hit = rise - st.vz; if (st.air > .12) { st.hit = clamp(hit / 9, 0, 1); st.jump = st.air; const off = st.pitch - Math.atan(slope); if (hit > 9.5 || Math.abs(off) > .85) crash('Crash'); }
+      const hit = rise - st.vz, before = Math.max(st.air > 0 ? Math.min(rise, 0) : st.vz, 0); if (st.air > .12) { st.hit = clamp(hit / 9, 0, 1); st.jump = st.air; const off = st.pitch - Math.atan(slope); if (hit > 9.5 || Math.abs(off) > .85) crash('Crash'); }
       else if (hit > 2.2) st.hit = Math.max(st.hit, clamp((hit - 2.2) / 14, 0, .35));
-      st.h = g1; st.vz = rise; st.air = 0;
-    } else if (st.h - g1 > .1) st.air += dt;
+      st.h = g1; st.vz = rise > before ? before + (rise - before) * Math.min(1, dt * ABSORB) : rise; st.air = 0;
+    } else if (st.h - g1 > DROOP) st.air += dt;
+    st.z = g1 + Math.max(0, st.h - g1 - DROOP); // the wheels stay down until the suspension is fully extended
 
     // attitude: wheelies on the ground, throttle and brake in the air
     if (touch) {
