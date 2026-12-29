@@ -1,8 +1,10 @@
-// Offline support. Files come from the network first, so updates show up right
-// away when online; the cached copy is used when offline.
-const CACHE = 'speedtrack-v2';
+// Offline support. When online, every file is revalidated with the server, so a new
+// version is picked up on the next load. The cached copy is used when offline or when
+// the network takes too long. There is no version number to bump by hand.
+const CACHE = 'speedtrack-v4';
 const FILES = ['./', 'index.html', 'game.js', 'sound.js', 'pwa.js', 'track.json', 'terrain.json', 'manifest.webmanifest',
   'vendor/three-r128.min.js', 'icons/icon-192.png', 'icons/icon-512.png'];
+const PATIENCE = 5000; // ms
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
@@ -20,18 +22,25 @@ self.addEventListener('fetch', e => {
   const r = e.request, host = new URL(r.url).host;
   const font = host === 'fonts.googleapis.com' || host === 'fonts.gstatic.com';
   if (r.method !== 'GET' || (host !== location.host && !font)) return;
-  const cached = () => caches.match(r, { ignoreSearch: r.mode === 'navigate' });
-  const net = async () => {
-    const res = await fetch(r);
+  if (r.cache === 'no-store') return; // update checks go straight to the server
+  const cached = async () => (await caches.match(r, { ignoreSearch: r.mode === 'navigate' }))
+    || (r.mode === 'navigate' ? caches.match('./') : undefined);
+  const net = (async () => {
+    const res = font ? await fetch(r) : await fetch(r, { cache: 'no-cache' });
     if (res.ok || res.type === 'opaque') {
       const copy = res.clone();
-      e.waitUntil(caches.open(CACHE).then(c => c.put(r, copy)));
+      await caches.open(CACHE).then(c => c.put(r, copy)).catch(() => {});
     }
     return res;
-  };
+  })();
+  e.waitUntil(net.catch(() => {}));
   e.respondWith((async () => {
-    if (font) return (await cached()) || net();
-    try { return await net(); }
-    catch { return (await cached()) || (r.mode === 'navigate' && await caches.match('./')) || Response.error(); }
+    if (font) { const c = await cached(); if (c) return c; }
+    const slow = new Promise(ok => setTimeout(ok, PATIENCE)).then(cached);
+    try {
+      return (await Promise.race([net, slow])) || await net;
+    } catch {
+      return (await cached()) || Response.error();
+    }
   })());
 });
