@@ -6,6 +6,8 @@ const fmt=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toF
 
 // ---------- Chosen track (see tracks.js) ----------
 let store={};try{store=JSON.parse(localStorage.getItem('speedtrack1')||'{}')||{}}catch{}
+// tracks that can be driven the other way have a 'reverse' block with what changes: starts, sectors, best times...
+if(store.reverse)for(const id in TRACKS)if(TRACKS[id].reverse)Object.assign(TRACKS[id],TRACKS[id].reverse,{reversed:true});
 const TID=TRACKS[store.track]?store.track:'hill',TR=TRACKS[TID],CAR=TR.car;
 // cross-section: half road width, end of the flat shoulder, where grip fades, and how far the car's centre can go
 const BIKE=!!TR.bike,OPEN=TR.rally||BIKE,HILL=!TR.loop&&!OPEN,HALF=TR.half||4.7,SH=TR.shoulder||6,SOFT=TR.soft||7,WALL=TR.wall||8.2,EDGE=TR.edge||10,LANE=BIKE?.8:TR.rally?1.45:2.1,V0=BIKE?6:TR.rally?12:30,V1=BIKE?4:TR.rally?8:14;
@@ -18,6 +20,10 @@ async function main(){
 const got=[0,0],pr=i=>n=>{got[i]=n;$('pct').textContent=Math.round((got[0]+got[1])/1024)+' KB'};
 const [K,Tn]=await Promise.all([getJSON(TR.data,pr(0)),getJSON(TR.terrain,pr(1))]);
 if(!window.THREE)throw Error('three.js did not load');
+if(TR.reversed){ // same road, other way round: flip every list, and left becomes right
+ const n=K.x.length-1;for(const k of['x','y','z','l','r','gl','gr','tl','tr','c'])K[k].reverse();
+ for(const[a,b]of[['l','r'],['gl','gr'],['tl','tr']])[K[a],K[b]]=[K[b],K[a]];
+ [K.line,K.fin]=[n-K.fin,n-K.line];K.gt=K.rgt;K.gv=K.rgv}
 const DS=K.ds,VIDEO=TR.ref,LOOP=TR.loop?K.x.length*DS:0;let PRE,LINE,FIN,F,PLAZA=0;
 if(TR.loop){ // closed circuit: unroll it, with the end repeated before the line and the start repeated after it
  const n=K.x.length,A=60,B=110;PRE=A;LINE=PRE*DS;F=PRE+n;FIN=F*DS;const T={gt:VIDEO};for(const k in K)if(Array.isArray(K[k])){const a=K[k],d=T[k]||0;K[k]=[...a.slice(n-A).map(v=>v-d),...a,...a.slice(0,B).map(v=>v+d)]}
@@ -241,6 +247,8 @@ const vt=new Float32Array(N);{const lim=(v,i)=>(CAR.mu*load(v,i)+Math.abs(tb[i])
 // ---------- Physics: bicycle model with saturating tyres, 240 Hz ----------
 const st={};
 function place(s,v,lat=0){Object.assign(st,{x:at(K.x,s)-Math.sin(at(hd,s))*lat,y:at(K.y,s)+Math.cos(at(hd,s))*lat,psi:at(hd,s),vx:v,vy:0,r:0,steer:0,i:clamp(s/DS|0,0,N-2),s,lat,spin:0,ax:0,ay:0,gear:1,rpm:5000,thr:0,brk:0,hb:0,fall:0,fz:0,hit:0,shift:0});if(BIKE){st.vx=Math.max(st.vx,0);rider.reset();st.pitch=Math.atan((groundZ(st.s+.7,st.lat)-groundZ(st.s-.7,st.lat))/1.4);st.snap=1}}
+// height of the roadside near the vehicle, cuttings included
+const bankAt=(x,y)=>{let b=st.i,d=1e9;for(let i=Math.max(0,st.i-Math.ceil(16/DS));i<=Math.min(N-1,st.i+Math.ceil(16/DS));i++){const q=Math.hypot(K.x[i]-x,K.y[i]-y);if(q<d){d=q;b=i}}const o=-Math.sin(hd[b])*(x-K.x[b])+Math.cos(hd[b])*(y-K.y[b]),q=o>0?0:1,w=Math.abs(o);return w<=shAt(b)?K.z[b]:w<wide[q][b]?sideH(b,q,w):hf(x,y)};
 function locate(){let bi=st.i,bd=1e9,bs=0,bl=0;for(let i=Math.max(0,st.i-4);i<=Math.min(N-2,st.i+8);i++){const dx=K.x[i+1]-K.x[i],dy=K.y[i+1]-K.y[i],L2=dx*dx+dy*dy,t=clamp(((st.x-K.x[i])*dx+(st.y-K.y[i])*dy)/L2,0,1),ex=st.x-K.x[i]-dx*t,ey=st.y-K.y[i]-dy*t,d=ex*ex+ey*ey;if(d<bd){bd=d;bi=i;bs=(i+t)*DS;bl=(dx*ey-dy*ex)/Math.sqrt(L2)}}st.i=bi;st.s=bs;st.lat=bl}
 function step(dt,inp){if(BIKE)return rider.step(dt,inp,locate);
  const v=Math.max(st.vx,0),al=Math.abs(st.lat),grip=al<HALF?1:al<SOFT?.78:.55;
@@ -333,6 +341,7 @@ function drawProfile(){const c=$('profile'),w=c.clientWidth,h=c.clientHeight;if(
 $('profile').onclick=e=>{const w=e.target.clientWidth;let b=0;STARTS.forEach(([,s],i)=>{if(Math.abs(profX(s,w)-e.offsetX)<Math.abs(profX(STARTS[b][1],w)-e.offsetX))b=i});$('starts').children[b].click()};
 for(const id in TRACKS){const b=document.createElement('button'),X=TRACKS[id],pb=store[X.key+'b0'];b.className='event';b.style.backgroundImage=`url(${X.art})`;b.innerHTML=`<svg viewBox="0 0 100 60" aria-hidden="true"><path d="${X.outline}"/></svg><b>${X.name}</b><span>${X.kind}</span><em>${pb?'Your best '+fmt(pb):'To beat '+fmt(X.ref)}</em>`;b.setAttribute('aria-pressed',id==TID);b.onclick=()=>{if(id==TID)return;store.track=id;save();$('menu').hidden=true;$('load').hidden=false;$('loadmsg').textContent=TRACKS[id].loading+' ';$('pct').textContent='';setTimeout(()=>location.reload(),30)};$('tracks').append(b)}
 $('lead').textContent=TR.lead;$('tracks').after($('lead'));$('lead').style.margin='12px 0 0';
+if(TR.reverse){const row=$('dirs');row.hidden=false;TR.directions.forEach((n,i)=>{const b=document.createElement('button');b.className='from';b.textContent=n;b.setAttribute('role','radio');b.setAttribute('aria-checked',!!i==!!TR.reversed);b.onclick=()=>{if(!!i==!!TR.reversed)return;store.reverse=!!i;store.track=TID;save();$('menu').hidden=true;$('load').hidden=false;$('loadmsg').textContent=TR.loading;location.reload()};row.append(b)})}
 {const row=$('starts');STARTS.forEach(([n],i)=>{const b=document.createElement('button');b.className='from';b.textContent=n;b.setAttribute('role','radio');b.setAttribute('aria-checked',i==sel);b.onclick=()=>{sel=i;[...row.children].forEach((c,j)=>c.setAttribute('aria-checked',i==j));drawProfile();if(mode=='menu')place(STARTS[i][1]+30,V0),cz=null};row.append(b)});
  const op=[...(TR.rally?[['Pace notes',()=>pace,()=>{pace=!pace;store.pace=pace}]]:[]),['Steering assist',()=>assist,()=>{assist=!assist;store.assist=assist}],['Braking line',()=>line,()=>{line=!line;store.line=line}],['G-force camera',()=>gcam,()=>{gcam=!gcam;store.gcam=gcam}],['Miles per hour',()=>unit.n=='mph',()=>{const m=unit.n!='mph';unit.k=m?2.23694:3.6;unit.n=m?'mph':'km/h';store.mph=m;drawChart()}]];for(const[n,g,f]of op){const b=document.createElement('button');b.className='aid';b.textContent=n;b.setAttribute('role','switch');b.setAttribute('aria-checked',g());b.onclick=()=>{f();b.setAttribute('aria-checked',g());save()};$('opts').append(b)}}
 $('help').textContent=touch?'Drag your left thumb to steer. Brake and gas are on the right.'+(BIKE?' In the air they tilt the bike.':'')+' Landscape gives a better view of the corners.':'Arrow keys or WASD to drive, C changes camera, '+(BIKE?'gas and brake tilt the bike in the air, do not lean over rocks and logs, ':CAR.rwd?'Space is the handbrake, ':'')+'R returns to the road, P pauses. Gamepads also work if the browser allows it.';
@@ -393,7 +402,8 @@ function draw(dt){if(BIKE)st.jolt=st.hit;const s=st.s,o=Math.abs(st.lat),q=st.la
  for(let i=0;i<4;i++){me.W[i].children[0].rotation.x-=(i>1&&st.spin>0?Math.max(st.vx,st.spin*16):st.vx)*dt/.34;me.W[i].children[1].rotation.x=me.W[i].children[0].rotation.x;if(i<2&&!BIKE)me.W[i].rotation.y=st.steer*(CAR.rwd?1:1.6)}
  shake=Math.max(st.hit*.25,shake*Math.exp(-dt*6));st.hit=0;const rough=(BIKE?CAR.surface[K.sf[st.i]].rough*.018+st.wob*.02:o>HALF?.035:.006)*Math.min(1,st.vx/(BIKE?8:40))+shake*.4+st.spin*.012,jx=(Math.random()-.5)*rough,jy=(Math.random()-.5)*rough;moveHead(dt);if(Math.abs(cam.zoomF-head.fov)>.02||cam.zoomF===undefined){cam.zoomF=head.fov;cam.fov=baseFov+head.fov;cam.updateProjectionMatrix()}
  const v=mode=='menu'?1:mode=='end'?3:mode=='cool'&&coolT>1.6?1:view;me.fin.visible=v==1||v==3;if(me.driver)me.driver.visible=me.glass.visible=me.fin.visible;if(me.wheelRim)me.wheelRim.rotation.z=st.steer*4;if(CAR.model!='single-seater')head.x=clamp(head.x,-.2,.2);if(CAR.model=='hatch')head.z=clamp(head.z,-.12,.12);
- if(v==3){const a=orb0+(calm?0:endT*.16),q=lerp(8,13,sst(0,6,endT)),y=lerp(1.7,2.6,sst(0,8,endT)),px=st.x+Math.cos(a)*q,py=st.y+Math.sin(a)*q;eye.set(px,Math.max(z-Z0+y,hf(px,py)-Z0+1.5),-py);cam.position.copy(eye);cam.up.set(0,1,0);look.set(st.x,z-Z0+(innerWidth<innerHeight?-1.2:.2),-st.y);cam.lookAt(look)}
+ if(v==3){const a=orb0+(calm?0:endT*.16),y=lerp(1.7,2.6,sst(0,8,endT));let q=lerp(8,13,sst(0,6,endT)),px,py,gy;for(;;){px=st.x+Math.cos(a)*q;py=st.y+Math.sin(a)*q;gy=OPEN?bankAt(px,py):hf(px,py);if(!OPEN||q<4.6||gy<z+y-.9)break;q-=.4} // come closer rather than go into the hillside
+  eye.set(px,Math.max(z-Z0+y,gy-Z0+(OPEN?.9:1.5)),-py);cam.position.copy(eye);cam.up.set(0,1,0);look.set(st.x,z-Z0+(innerWidth<innerHeight?-1.2:.2),-st.y);cam.lookAt(look)}
  else if(v==1){const c=mode=='menu',B=c?(TR.rally?7.5:BIKE?4.6:9.5):(TR.rally?5.4:BIKE?3.6:6.6)+head.z*(BIKE?1:7),hgt=c?(TR.rally?2.6:BIKE?2.1:3.6):TR.rally?2.1:BIKE?2:2.35,vd=st.psi+Math.atan2(st.vy,Math.max(st.vx,8))*.6;if(cz===null)cz=vd;cz+=Math.atan2(Math.sin(vd-cz),Math.cos(vd-cz))*Math.min(1,dt*(c?2:6));const a=cz+(c?.35:0);eye.set(st.x-Math.cos(a)*B,z-Z0+hgt-Math.sin(pit)*B*.8,-(st.y-Math.sin(a)*B));const s2=Math.max(0,s-B),gz=at(K.z,s2)-Z0+1.2;if(eye.y<gz)eye.y=gz;cam.position.copy(eye);cam.position.y+=jy;look.set(st.x+Math.cos(a)*7,z-Z0+(c?(BIKE?1.1:1.7):1.2)+Math.sin(pit)*(BIKE?4:7),-(st.y+Math.sin(a)*7));cam.up.set(0,1,0);cam.lookAt(look)}
  else if(BIKE)helmet(dt,z,pit,jx,jy,v);
  else{me.updateMatrixWorld();const hk=v?.45:1;const e=v?CAR.nose:CAR.eye;eye.set(e[0]+jx+head.x*hk,e[1]+jy+head.y*hk-Math.abs(head.x)*.12,e[2]+head.z*hk);me.localToWorld(eye);cam.position.copy(eye);const ah=clamp(st.steer*1.1,-.14,.14);look.set(-Math.sin(ah)*20+head.x*5*hk,CAR.look[v?1:0]+head.z*11*hk+head.y*6*hk,-20);me.localToWorld(look);cam.up.set(0,1,0).applyQuaternion(me.quaternion).lerp(new THREE.Vector3(0,1,0),.4).normalize();cam.lookAt(look);cam.rotateZ(-head.x*.42*hk)}

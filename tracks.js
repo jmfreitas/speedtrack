@@ -46,6 +46,12 @@ const TRACKS = {
     lead: 'A 10.4 km rally stage from one side of a mountainous Atlantic island to the other: up to the pass, down into the next valley. Narrow road, real corners. The reference run (7:51) is approximate.',
     loading: 'Loading the island…', ref: 471.2, z0: 300, near: .12,
     sectors: [2300, 4300, 7300],
+    directions: ['South to north', 'North to south'],
+    reverse: { // the same road driven the other way; its own reference run and best times
+      key: 'island-rev-', ref: 474.2, sectors: [3050, 6050, 8050],
+      starts: [['Start line', 0], ['Mid-climb, km 3', 3350], ['Mountain pass, km 6', 5950], ['Descent, km 8', 8350]],
+      lead: 'The island stage the other way round: a longer climb to the pass, then the steep valley road down to the south. The reference run (7:54) is an estimate.'
+    },
     starts: [['Start line', 0], ['Mid-climb, km 2', 2000], ['Mountain pass, km 4', 3950], ['Descent, km 7', 7000]],
     sky: 0x6f93b4, haze: 0xc9d5da, fog: [250, 4200], mist: [800, 975, 420], chartMax: 45, marks: [0, 50, 100, 150], // mist: from, to (altitude, m), visibility
     colors: { pine: 0x2f5a2a, grass: 0x44662d, dirt: 0x75593f, rock: 0x6b5d50, scree: 0x4a7030, verge: 0x5b6b3c },

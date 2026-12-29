@@ -4,7 +4,7 @@ A 3D racing prototype that runs in the browser, with four tracks and a ghost car
 
 - **Mountain climb:** 19.3 km, 1,440 m of elevation gain, in a single-seater
 - **Hill Loop:** a 20.8 km forest circuit, lap after lap, in a hypercar with a transparent cockpit
-- **Island Rally:** a 10.4 km stage over a mountain pass, in a rear-wheel-drive 80s rally hatch, with pace notes and a handbrake
+- **Island Rally:** a 10.4 km stage over a mountain pass, in a rear-wheel-drive 80s rally hatch, with pace notes and a handbrake. It can be driven in both directions
 - **Bike Trial:** a 2.5 km enduro loop through the woods on a two-stroke bike: single track, a muddy stream bed, jumps and three steep climbs. Upright, the bike rolls over most things; leaning, even a small rock, log or mud can bring it down
 
 ## Controls
