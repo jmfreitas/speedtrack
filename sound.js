@@ -6,7 +6,8 @@ const ENGINE_ORDERS = {
   off: [.031,.031,.098,1,.076,.08,.052,.359,.079,.027,.098,.291,.084,.072,.021,.163,.04,.066,.02,.136,.033,.049,.018,.131,.051,.061,.033,.086,.03,.034,.027,.062,.023,.039,.018,.042,.017,.022,.011,.025,.011,.028,.025,.047,.024,.017,.012,.053]
 };
 
-function createEngineSound(ctx) {
+// onBang(level, delay) is called for every backfire, so the flames match the sound
+function createEngineSound(ctx, onBang = () => {}) {
   const node = (type, props = {}) => {
     const n = ctx['create' + type]();
     for (const k in props) n[k] instanceof AudioParam ? n[k].value = props[k] : n[k] = props[k];
@@ -19,7 +20,10 @@ function createEngineSound(ctx) {
   // output: saturation for body, then a compressor to keep it loud without clipping
   const master = node('Gain', { gain: 0 });
   const comp = node('DynamicsCompressor', { threshold: -16, knee: 10, ratio: 4, attack: .004, release: .12 });
-  chain(master, comp, node('Gain', { gain: .72 }), ctx.destination);
+  const duck = node('Gain', { gain: 1 });               // engine steps back for a moment under each bang
+  const limiter = node('DynamicsCompressor', { threshold: -2.5, knee: 0, ratio: 20, attack: .001, release: .06 });
+  const out = node('Gain', { gain: .84 });
+  chain(master, comp, node('Gain', { gain: .72 }), duck, limiter, out, ctx.destination);
   const curve = new Float32Array(1025);
   for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(1.9 * x + .12) - Math.tanh(.12); }
   const drive = node('WaveShaper', { curve, oversample: '2x' });
@@ -74,19 +78,38 @@ function createEngineSound(ctx) {
     chain(lfo, depth, fl.gain); chain(n, f, fl, g, master);
     n.start(t, Math.random() * 2, len + .02); lfo.start(t); lfo.stop(t + len + .02);
   };
-  // backfire: a crack of noise on top of a short low thump
+  // backfire: sharp crack, mid-range blast, deep thump and an echo off the mountain.
+  // It has its own saturated path, so the engine's compressor cannot flatten it.
+  const hard = new Float32Array(1025);
+  for (let i = 0; i < 1025; i++) hard[i] = Math.tanh(3.2 * (i / 512 - 1));
+  const blast = node('WaveShaper', { curve: hard, oversample: '2x' }), blastOut = node('Gain', { gain: 1.05 });
+  chain(blast, blastOut, limiter);
+  const echo = node('Delay', { delayTime: .19 }), back = node('Gain', { gain: .3 });
+  chain(blastOut, node('BiquadFilter', { type: 'lowpass', frequency: 850 }), node('Gain', { gain: .26 }), echo, limiter);
+  chain(echo, back, echo);
+  const puff = (t, level, type, freq, Q, length) => {
+    const n = node('BufferSource', { buffer: noise }), g = node('Gain', { gain: 0 });
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(level, t + .0015); g.gain.exponentialRampToValueAtTime(.001, t + length);
+    chain(n, node('BiquadFilter', { type, frequency: freq, Q }), g, blast);
+    n.start(t, Math.random() * 2.5, length + .02);
+  };
   const bang = (t, level) => {
-    burst(t, level, 1100 + Math.random() * 1500, .05 + Math.random() * .05);
-    const o = node('Oscillator', { type: 'triangle' }), g = node('Gain', { gain: 0 });
-    o.frequency.setValueAtTime(170 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(55, t + .09);
-    g.gain.setValueAtTime(level * .8, t); g.gain.exponentialRampToValueAtTime(.001, t + .11);
-    chain(o, g, master); o.start(t); o.stop(t + .12);
+    onBang(level, Math.max(0, t - ctx.currentTime));
+    const size = .8 + Math.random() * .45;                                   // every one a little different
+    puff(t, .9 * level, 'highpass', 1700, .7, .022);                         // crack
+    puff(t, 2.6 * level, 'bandpass', 620 / size, .8, .10 * size);            // blast
+    puff(t + .004, 1.5 * level, 'lowpass', 240, .9, .17 * size);             // body
+    const o = node('Oscillator', { type: 'sine' }), g = node('Gain', { gain: 0 });
+    o.frequency.setValueAtTime(190 / size, t); o.frequency.exponentialRampToValueAtTime(48, t + .11);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(1.3 * level, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + .2 * size);
+    chain(o, g, blast); o.start(t); o.stop(t + .22 * size);                  // thump
+    duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1 - .5 * Math.min(1, level), t, .003); duck.gain.setTargetAtTime(1, t + .07, .05);
   };
 
   let last = null, boost = 0, dumped = -9, heat = 0, overrun = 0, nextBang = 0;
   const stats = { dumps: 0, bangs: 0 };
 
-  // s: { on, rpm, thr, v, slip, off, gear }, thr and slip from 0 to 1
+  // s: { on, mute, rpm, thr, v, slip, off, gear }, thr and slip from 0 to 1
   const update = (s, t = ctx.currentTime) => {
     const f = s.rpm / 120, hi = clamp((s.rpm - 6500) / 3000, 0, 1), th = s.thr, r = clamp(s.rpm / 10500, .4, 1.1);
     for (const k in layers) set(layers[k].o.frequency, f, t, .012);
@@ -97,7 +120,7 @@ function createEngineSound(ctx) {
     const load = (.45 + .55 * th) * r * r;
     set(roar.gain, .50 * load, t); set(growl.gain, .88 * load, t); set(rasp.gain, .85 * load, t); set(hiss.gain, .26 * load, t); set(rumble.gain, 1.5 * load, t);
     set(wind.gain, .00003 * s.v * s.v, t, .1); set(tyre.gain, .55 * s.slip * s.slip, t, .05); set(gravel.gain, s.off ? .5 * Math.min(1, s.v / 20) : 0, t, .05);
-    set(master.gain, s.on ? .85 : 0, t, .05);
+    set(master.gain, s.on ? .85 : 0, t, .05); set(out.gain, s.mute ? 0 : .84, t, .02);
     const dt = last ? clamp(t - last.t, .001, .1) : .016;
 
     // boost builds with load and revs, and drops quickly off throttle
@@ -119,8 +142,12 @@ function createEngineSound(ctx) {
       heat = clamp(heat + (th > .8 && s.rpm > 7500 ? dt / 1.6 : -dt / 3.5), 0, 1);
       if (lift && heat > .45 && s.rpm > 7800) { overrun = t + .35 + .9 * heat; nextBang = t + .1 + Math.random() * .12; }
       if (th > .3 || s.rpm < 5600) overrun = 0;
-      if (t < overrun && t >= nextBang) { bang(t, (.35 + .55 * Math.random()) * (.6 + .4 * heat)); stats.bangs++; nextBang = t + (Math.random() < .35 ? .045 : .09 + Math.random() * .22); }
-      if (shiftDown) { if (s.rpm > 7600 && heat > .3 && th < .3) { bang(t + .03, .6); stats.bangs++; } else burst(t, .2, 650, .08); }
+      if (t < overrun && t >= nextBang) { bang(t, (.45 + .55 * Math.random()) * (.7 + .3 * heat)); stats.bangs++; nextBang = t + (Math.random() < .35 ? .045 : .09 + Math.random() * .22); }
+      if (shiftDown) { if (s.rpm > 7000 && heat > .2 && th < .3) { // the big one, often doubled
+        bang(t + .02, .8 + .2 * heat); stats.bangs++;
+        if (Math.random() < .5) bang(t + .085 + Math.random() * .03, .6);
+        nextBang = Math.max(nextBang, t + .22);
+      } else burst(t, .2, 650, .08); }
     }
     last = { t, gear: s.gear, thr: th };
   };

@@ -118,6 +118,23 @@ for(const[i,t]of[[PRE,'START'],[F,'FINISH']]){board(i,0,11,1.7,6,label(t,'#0d1b2
  for(let i=0;i<7;i++){const a=h+lerp(-1.3,1.3,i/6);if(i!=3)flag(X+Math.cos(a)*(PLAZA+1),Y+Math.sin(a)*(PLAZA+1),z,i)}for(let i=0;i<4;i++)for(const q of[-1,1]){const k=F+3+i*6;flag(K.x[k]-Math.sin(hd[k])*6.6*q,K.y[k]+Math.cos(hd[k])*6.6*q,K.z[k]-Z0,i+(q>0))}
  S.wave=t=>{for(const f of S.flags){const p=f.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(t*7-p.getX(i)*3+f.position.x)*.13*p.getX(i));p.needsUpdate=true}}}
 
+// ---------- Exhaust flames ----------
+const glowTex=stops=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);stops.forEach(([p,k])=>g.addColorStop(p,k));x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)};
+const tongueTex=blue=>{const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d');x.globalCompositeOperation='lighter'; // root at the bottom, tip at the top
+ const K=blue?[['rgba(40,110,255,',46],['rgba(70,190,255,',30],['rgba(230,250,255,',15]]:[['rgba(255,70,10,',46],['rgba(255,160,30,',30],['rgba(255,250,210,',15]];
+ K.forEach(([k,w],n)=>{for(let i=0;i<46;i++){const u=i/45,y=246-u*(225-n*55),q=w*(.45+1.5*u*(1-u)*1.6)*(1-u*u*.85)+2,cx=64+Math.sin(u*9+n)*6*u,g=x.createRadialGradient(cx,y,0,cx,y,q);g.addColorStop(0,k+(.3*(1-u*.7))+')');g.addColorStop(1,k+'0)');x.fillStyle=g;x.fillRect(0,0,128,256)}});
+ if(!blue){const g=x.createRadialGradient(64,246,0,64,246,34);g.addColorStop(0,'rgba(90,150,255,.8)');g.addColorStop(1,'rgba(60,90,255,0)');x.fillStyle=g;x.fillRect(0,0,128,256)}return new THREE.CanvasTexture(c)};
+function makeFlame(blue){const g=new THREE.Group(),tq=[],soft=matchMedia('(prefers-reduced-motion:reduce)').matches?.5:1,mat=(map,o={})=>new THREE.MeshBasicMaterial({map,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false,...o});
+ const tm=mat(tongueTex(blue)),geo=new THREE.PlaneGeometry(1,1);geo.translate(0,.5,0);geo.rotateX(Math.PI/2); // points backwards (+z)
+ for(const a of[0,Math.PI/3,-Math.PI/3]){const m=new THREE.Mesh(geo,tm);m.rotation.z=a;g.add(m)}
+ const ball=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(blue?[[0,'rgba(240,250,255,1)'],[.25,'rgba(110,200,255,.85)'],[.6,'rgba(40,100,255,.28)'],[1,'rgba(20,60,255,0)']]:[[0,'rgba(255,252,225,1)'],[.22,'rgba(255,205,80,.9)'],[.55,'rgba(255,95,15,.35)'],[1,'rgba(255,50,0,0)']]),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));g.add(ball);
+ const pool=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat(glowTex(blue?[[0,'rgba(80,150,255,.55)'],[1,'rgba(40,90,255,0)']]:[[0,'rgba(255,140,40,.6)'],[1,'rgba(255,70,0,0)']]),{polygonOffset:true,polygonOffsetFactor:-3}));pool.rotation.x=-Math.PI/2;pool.position.set(0,-.46,.9);g.add(pool);
+ const f={group:g,life:0,span:1,size:0,fire(level,delay=0){tq.push([delay,level])},update(dt){for(let i=tq.length;i--;)if((tq[i][0]-=dt)<=0){f.span=.1+.09*tq[i][1];f.life=f.span;f.size=(.75+.55*Math.random())*(.5+.7*tq[i][1]);tq.splice(i,1)}
+  g.visible=f.life>0;if(!g.visible)return;const u=1-f.life/f.span,grow=Math.min(1,.55+u*2.2),fade=(1-u*u)*soft,j=.85+Math.random()*.3;
+  for(let i=0;i<3;i++)g.children[i].scale.set(.62*f.size*j,1,(1.1+1.1*grow)*f.size*(.85+Math.random()*.3));
+  const b=(.75+.75*grow)*f.size*j;ball.scale.set(b,b,1);ball.position.z=.22+.5*grow*f.size;pool.scale.set(2.6*f.size,3.4*f.size,1);tm.opacity=fade;ball.material.opacity=fade;pool.material.opacity=fade*.8;f.life-=dt}};
+ g.visible=false;return f}
+
 // ---------- Car model (original design) ----------
 function makeCar(body,ghost){const g=new THREE.Group(),mt=(c)=>ghost?new THREE.MeshBasicMaterial({color:0x59c7ff,transparent:true,opacity:.34,depthWrite:false}):lam({color:c});
  const add=(ge,c,x,y,z,ry=0,rx=0)=>{const m=new THREE.Mesh(ge,mt(c));m.position.set(x,y,z);m.rotation.set(rx,ry,0);g.add(m);return m},B=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
@@ -128,7 +145,8 @@ function makeCar(body,ghost){const g=new THREE.Group(),mt=(c)=>ghost?new THREE.M
  if(!ghost){const hl=add(new THREE.SphereGeometry(.16,10,8),0xffffff,0,.88,.22)}
  const W=[];for(const[x,z,w,r]of[[-.86,-1.38,.34,.33],[.86,-1.38,.34,.33],[-.84,1.32,.42,.35],[.84,1.32,.42,.35]]){const p=new THREE.Group();p.position.set(x,r,z);const c=new THREE.CylinderGeometry(r,r,w,18);c.rotateZ(Math.PI/2);p.add(new THREE.Mesh(c,mt(0x22242a)));const h=new THREE.CylinderGeometry(r*.55,r*.55,w+.02,8);h.rotateZ(Math.PI/2);p.add(new THREE.Mesh(h,mt(0xc99a3a)));g.add(p);W.push(p);
   const arm=add(B(Math.abs(x)-.3,.03,.05),0xb9bec6,x*.62,r+.08,z,0)}
- g.W=W;return g}
+ {const pipe=new THREE.CylinderGeometry(.085,.1,.42,12);pipe.rotateX(Math.PI/2);add(pipe,0xa9a39c,0,.6,1.72)}
+ g.flame=makeFlame(ghost);g.flame.group.position.set(0,.6,1.95);g.add(g.flame.group);g.W=W;return g}
 const me=makeCar(0xf2f0ea),ghost=makeCar(0,true);S.add(me,ghost);me.rotation.order=ghost.rotation.order='YXZ';
 const shade=new THREE.Mesh(new THREE.PlaneGeometry(2.3,5),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));shade.rotation.x=-Math.PI/2;shade.position.y=.04;me.add(shade);
 
@@ -183,8 +201,8 @@ function read(){let s=(key.arrowleft||key.a?1:0)-(key.arrowright||key.d?1:0),t=k
  inp.steer=s;inp.thr=t;inp.brk=b}
 
 // ---------- Sound ----------
-let AC,eng,snd=true;function audio(){if(AC){AC.resume?.();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();eng=createEngineSound(AC)}catch(e){AC=eng=null;console.warn('No sound:',e)}}
-function sound(){if(!eng)return;const run=st.vx>6?Math.abs(Math.atan2(st.vy,st.vx)):0;eng({on:snd&&(mode=='run'||mode=='cool'),rpm:st.rpm,thr:st.thr,v:st.vx,slip:Math.max(clamp((run-.045)*9,0,1),st.spin*.75),off:Math.abs(st.lat)>HALF,gear:st.gear})}
+let AC,eng,snd=true;function audio(){if(AC){AC.resume?.();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();eng=createEngineSound(AC,(level,delay)=>me.flame.fire(level,delay))}catch(e){AC=eng=null;console.warn('No sound:',e)}}
+function sound(){if(!eng)return;const run=st.vx>6?Math.abs(Math.atan2(st.vy,st.vx)):0;eng({on:mode=='run'||mode=='cool',mute:!snd,rpm:st.rpm,thr:st.thr,v:st.vx,slip:Math.max(clamp((run-.045)*9,0,1),st.spin*.75),off:Math.abs(st.lat)>HALF,gear:st.gear})}
 
 // ---------- Game state ----------
 const STARTS=[['Start line',0],['Hairpins, km 9',8950],['Above the trees, km 13',12900],['Final stretch, km 17',16700]].map(([n,s])=>[n,s+LINE]);
@@ -230,6 +248,9 @@ const gc=$('gg').getContext('2d');
 let gi=0;const ghostS=t=>{if(K.gt[gi]>t)gi=0;while(gi<N-2&&K.gt[gi+1]<t)gi++;return(gi+clamp((t-K.gt[gi])/(K.gt[gi+1]-K.gt[gi]||1),0,1))*DS};
 // the ghost launches from a standstill too, then blends into its recorded times after the line
 const ghostNow=()=>{if(lead)return tl<runT?gridS+runA*tl*tl/2:ghostS(t0+tl-runT);return ghostS(time+gOff*Math.max(0,1-(time-t0)/Math.max(4,2*Math.abs(gOff))))};
+// the ghost has no throttle data: it backfires where its recorded speed goes from pulling hard to braking
+let gPull=0,gPops=0,gWait=0;function ghostFlames(s,dt){if(!dt||!ghost.visible)return;const v=at(K.gv,s),a=(at(K.gv,s+8)-v)*v/8;if(a>1.5)gPull=Math.min(1,gPull+dt);
+ if(a<-4&&gPull>.5&&v>22){gPops=2+Math.floor(Math.random()*4);gWait=0;gPull=0}if(gPops>0&&(gWait-=dt)<=0){ghost.flame.fire(.5+.5*Math.random());gPops--;gWait=.07+Math.random()*.2}}
 let hudT=0;function hud(gs){if(hudT++%3)return;$('clock').textContent=fmt(mode=='cool'?goal:time);const d=mode=='cool'?goal-VIDEO:time-at(K.gt,st.s);$('delta').textContent=lead?'':(d>=0?'+':'−')+Math.abs(d).toFixed(2)+' s';$('delta').style.color=d>0?'var(--bad)':'var(--go)';{const m=splitMsg&&mode=='run'&&time<splitMsg.until?splitMsg:null,w=$('where');w.className=m?(m.bad?'split bad':'split good'):'';if(m){w.textContent=m.text;}else w.textContent=(clamp(st.s-LINE,0,FIN-LINE)/1000).toFixed(1)+' km · '+Math.round(at(K.z,st.s)).toLocaleString('en-US')+' m';}
  $('spd').textContent=Math.round(st.vx*unit.k);$('unit').textContent=unit.n;$('gear').textContent=st.gear;const rv=$('rev').firstElementChild;rv.style.width=clamp((st.rpm-4000)/7000*100,0,100)+'%';rv.style.background=st.rpm>10300?'var(--bad)':'var(--line)';
  mapC.clearRect(0,0,460,230);mapC.drawImage(mapB,0,0);for(const[s,k]of[[gs,'#59c7ff'],[st.s,'#ffc72c']]){mapC.fillStyle=k;mapC.strokeStyle='#0d1b2e';mapC.lineWidth=3;mapC.beginPath();mapC.arc(mx(at(K.x,s)),my(at(K.y,s)),9,0,7);mapC.fill();mapC.stroke()}
@@ -262,7 +283,7 @@ function draw(dt){const s=st.s,o=Math.abs(st.lat),q=st.lat>0?0:1;let z=at(K.z,s)
  S.sky.position.copy(cam.position);
  for(const c of chunks){const d=Math.hypot(c.x-st.x,c.y-st.y);c.grp.visible=d<2600;c.detail.visible=d<(touch?750:1100)}
  const run=mode!='menu',gs=ghostNow(),gl=2.1*(1-sst(startS,startS+150,gs))+4.4*sst(FIN+30,LEN-30,gs),gx=at(K.x,gs)-Math.sin(at(hd,gs))*gl,gy=at(K.y,gs)+Math.cos(at(hd,gs))*gl,gd=Math.hypot(gx-st.x,gy-st.y);ghost.visible=run&&gd>3.5&&gd<1200;if(ghost.visible)pose(ghost,gx,gy,at(K.z,gs),at(hd,gs),Math.atan(at(gr,gs)),0);
- S.wave(performance.now()/1000);guide();if(mode=='run'||mode=='cool')hud(gs);sound();R.render(S,cam)}
+ ghostFlames(gs,dt);me.flame.update(dt);ghost.flame.update(dt);S.wave(performance.now()/1000);guide();if(mode=='run'||mode=='cool')hud(gs);sound();R.render(S,cam)}
 let last=0,acc=0,slow=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||.016);last=now;
  if(dt>.03&&++slow==90){R.setPixelRatio(1);size()}else if(dt<.02)slow=Math.max(0,slow-1);
  tick(dt);draw(mode=='pause'?0:dt)}
@@ -278,7 +299,7 @@ function tick(dt){if(mode=='pause')return;if(mode=='cool'){coolT+=dt;if(coolT>2.
 place(LINE+60,30);$('load').hidden=true;$('menu').hidden=false;requestAnimationFrame(frame);
 // test hook: simulates the full climb with the autopilot
 addEventListener('pointerdown',()=>{skip()});const skip=()=>{if(mode=='cool'&&coolT>2.5)parked();else if(mode=='end'&&!done&&endT>.4)results()};addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' ')skip()});
-window.speedtrack={FIN,LEN,LINE,inp,launch:()=>({lead,tl,runT,gridS,startS,gOff,ghost:ghostNow()}),head,cam,S,chunks,Z0,hd,HALF,st,K,vt,auto,sim(drv){const keep={...st},log=[];place(LINE+1,at(K.gv,LINE));let t=0,off=0,falls=0;while(st.s<FIN&&t<1500){step(1/240,drv?drv():auto());t+=1/240;if(Math.abs(st.lat)>HALF)off+=1/240;if(st.fall){falls++;log.push(['queda',st.s]);place(st.s-6,14)}if(!log.n||t-log.n>1){log.n=t;log.push([st.s,st.vx,st.lat,st.ay/G,st.ax/G])}}Object.assign(st,keep);return{t,off,falls,log}},set:(s,v,m)=>{place(s,v);cz=null},state:()=>({mode,time,s:st.s,v:st.vx,lat:st.lat})};
+window.speedtrack={me,ghost,FIN,LEN,LINE,inp,launch:()=>({lead,tl,runT,gridS,startS,gOff,ghost:ghostNow()}),head,cam,S,chunks,Z0,hd,HALF,st,K,vt,auto,sim(drv){const keep={...st},log=[];place(LINE+1,at(K.gv,LINE));let t=0,off=0,falls=0;while(st.s<FIN&&t<1500){step(1/240,drv?drv():auto());t+=1/240;if(Math.abs(st.lat)>HALF)off+=1/240;if(st.fall){falls++;log.push(['queda',st.s]);place(st.s-6,14)}if(!log.n||t-log.n>1){log.n=t;log.push([st.s,st.vx,st.lat,st.ay/G,st.ax/G])}}Object.assign(st,keep);return{t,off,falls,log}},set:(s,v,m)=>{place(s,v);cz=null},state:()=>({mode,time,s:st.s,v:st.vx,lat:st.lat})};
 }
 main().catch(e=>{$('load').textContent='Could not load the game: '+e.message})
 }
