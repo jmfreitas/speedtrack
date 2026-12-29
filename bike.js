@@ -46,14 +46,36 @@ function buildBike(THREE, paint, ghost) {
 
 // Riding model. The rider balances the bike by himself; what is left to you is speed, line, throttle on the
 // climbs and attitude in the air. w holds the track functions the model needs.
-function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limits, G, DS, N, crash }) {
+function createRider({ solid, ease, st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limits, G, DS, N, crash }) {
   const S = CAR.surface, surf = () => S[K.sf[st.i]];
   const slopeAt = (s, lat, e = .7) => (groundZ(s + e, lat) - groundZ(s - e, lat)) / (2 * e);
   const turn = v => Math.min(v / 1.7 + .7, 2.6, 1.12 * surf().mu * G / Math.max(v, 1) + .15); // highest turning rate
   // Ground under the bike: the mean of both wheels. Small steps in the surface are taken up by the suspension,
   // so they move the bike smoothly and never throw it; upward speed can only come from riding up a slope.
+  // Obstacles. Upright, the bike rolls over almost anything; the more it leans, the smaller the thing that
+  // takes the front wheel away: about 28 cm at 12 degrees, 13 cm at 25, 5 cm at 40. Speed makes it worse.
+  const HOLD = .56, LEAN = .3, cell = 2, grid = new Map(), key = (a, b) => a * 100003 + b;
+  solid.forEach((o, n) => { const k = key(Math.floor(o[0] / cell), Math.floor(o[1] / cell)); (grid.get(k) || grid.set(k, []).get(k)).push(n); });
+  const limit = lean => HOLD * ease() * Math.exp(-Math.abs(lean) / LEAN), pace = v => clamp(v / 7, .35, 1.25);
+  let lastHit = -1, lastLog = -1;
+  const strike = (h, v, text) => { // returns after a fall, a scare or nothing
+    const risk = h * pace(v) / limit(st.lean);
+    if (risk > 1) { st.hit = Math.max(st.hit, .8); crash(text); return; }
+    st.hit = Math.max(st.hit, clamp(h * 1.6 * pace(v) + risk * .15, 0, .5)); st.vx *= 1 - clamp(h * .35, 0, .12);
+    if (risk > .45) { st.wob = Math.max(st.wob, risk * .8); st.r += (Math.random() < .5 ? -1 : 1) * risk * .7; } // the bars kick: a warning
+  };
+  function obstacles(dt, v, touch) {
+    st.grace = Math.max(0, (st.grace || 0) - dt); // a moment to settle after getting back on
+    if (!touch || v < 1.5 || st.grace) { st.mud = 0; return; }
+    const x = st.x + Math.cos(st.psi) * .7, y = st.y + Math.sin(st.psi) * .7, a = Math.floor(x / cell), b = Math.floor(y / cell);
+    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const n of grid.get(key(i, j)) || []) { const o = solid[n]; if (n != lastHit && Math.hypot(o[0] - x, o[1] - y) < o[2] * .8 + .06) { lastHit = n; strike(o[3], v, o[4] == 'log' ? 'Slipped on a log' : 'Hit a rock'); if (st.fall) return; } }
+    for (const [i, h] of K.logs) if (i != lastLog && Math.abs(st.s + .7 - i) < .25) { lastLog = i; strike(h * .3, v, 'Slipped on a log'); if (st.fall) return; }
+    if (lastLog >= 0 && Math.abs(st.s - lastLog) > 3) lastLog = -1;
+    // wet mud gives way under a leaning bike, after a moment
+    const slick = K.sf[st.i] == 2 && Math.abs(st.lat) < .8 ? .062 * pace(v) / limit(st.lean) : 0; st.mud = Math.max(0, (st.mud || 0) + (slick > 1 ? dt : -3 * dt)); if (st.mud > .1) st.wob = Math.max(st.wob, .6); if (st.mud > .32) crash('Slid in the mud');
+  }
   const DROOP = .1, ABSORB = 14, wheels = (s, lat) => (groundZ(s + .6, lat) + groundZ(s - .6, lat)) / 2;
-  const reset = () => Object.assign(st, { h: null, gz: 0, z: 0, vz: 0, air: 0, pitch: 0, wheelie: 0, wr: 0, lean: 0, wob: 0, down: '', jump: 0 });
+  const reset = () => Object.assign(st, { h: null, gz: 0, z: 0, vz: 0, air: 0, pitch: 0, wheelie: 0, wr: 0, lean: 0, wob: 0, mud: 0, grace: 1.2, down: '', jump: 0 });
 
   function step(dt, inp, locate) {
     const sf = surf(), along = Math.cos(st.psi - at(hd, st.s));
@@ -106,6 +128,7 @@ function createRider({ st, K, CAR, at, hd, kp, clamp, lerp, table, groundZ, limi
     st.lean += (clamp(Math.atan(v * st.r / G) * 1.05 + (Math.random() - .5) * st.wob * .5, -.95, .95) - st.lean) * Math.min(1, dt * 9);
 
     // ways to fall off
+    obstacles(dt, v, touch); if (st.fall) return;
     if (Math.abs(st.vy) > 6.5 && touch) crash('Low side');
     const { wall, drop } = limits(st.i, sg);
     if (Math.abs(st.lat) > wall) {

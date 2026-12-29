@@ -57,8 +57,8 @@ const TRACKS = {
   },
   bike: {
     name: 'Bike Trial', key: 'bike-', data: 'bike.json', terrain: 'bike-terrain.json', loop: false, bike: true,
-    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 4:05. The layout is an approximation.',
-    loading: 'Loading the woods…', ref: 245, z0: 540, near: .08,
+    lead: 'A 2.5 km enduro loop through the woods: fast dirt road, single track, a muddy stream bed and three steep climbs. Chase the reference run of 3:20. The layout is an approximation.',
+    loading: 'Loading the woods…', ref: 200, z0: 540, near: .08,
     sectors: [790, 1390, 1930],
     starts: [['Start line', 0], ['Single track', 790], ['Stream', 1040], ['First climb', 1370], ['Last climb', 2150]],
     sky: 0xa3b0bb, haze: 0xc6cdd1, fog: [30, 620], chartMax: 16, marks: [0, 20, 40],
