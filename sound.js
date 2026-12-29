@@ -11,7 +11,10 @@ const ENGINE_ORDERS = {
 };
 
 // onBang(level, delay) is called for every backfire, so the flames match the sound
-function createEngineSound(ctx, onBang = () => {}) {
+// voice: optional { turbo: false, orders } for engines other than the default
+function createEngineSound(ctx, onBang = () => {}, voice = {}) {
+  const orders = voice.orders || ENGINE_ORDERS, TURBO = voice.turbo === false ? 0 : 1;
+  const power = a => Math.sqrt(a.reduce((t, x) => t + x * x, 0));
   const node = (type, props = {}) => {
     const n = ctx['create' + type]();
     for (const k in props) n[k] instanceof AudioParam ? n[k].value = props[k] : n[k] = props[k];
@@ -37,8 +40,8 @@ function createEngineSound(ctx, onBang = () => {}) {
 
   // tone: one oscillator per load condition, cross-faded
   const layers = {};
-  for (const k in ENGINE_ORDERS) {
-    const a = ENGINE_ORDERS[k], re = new Float32Array(a.length + 1), im = new Float32Array(a.length + 1);
+  for (const k in orders) {
+    const same = power(ENGINE_ORDERS[k]) / power(orders[k]), a = orders[k].map(x => x * same), re = new Float32Array(a.length + 1), im = new Float32Array(a.length + 1);
     a.forEach((v, i) => { const p = i * i * .11 + (i % 4 == 3 ? 0 : i * 1.7); re[i + 1] = v * Math.cos(p); im[i + 1] = v * Math.sin(p); });
     const o = node('Oscillator'), g = node('Gain', { gain: 0 });
     o.setPeriodicWave(ctx.createPeriodicWave(re, im, { disableNormalization: true }));
@@ -148,7 +151,7 @@ function createEngineSound(ctx, onBang = () => {}) {
     const dt = last ? clamp(t - last.t, .001, .1) : .016;
 
     // boost builds with load and revs, and drops quickly off throttle
-    const goal = th * clamp((rev - 4800) / 3800, 0, 1);
+    const goal = TURBO * th * clamp((rev - 4800) / 3800, 0, 1);
     const before = boost; boost += (goal - boost) * (1 - Math.exp(-dt / (goal > boost ? .55 : .16)));
     set(whistle.frequency, 2300 + 4300 * boost, t, .05); set(whistle2.frequency, (2300 + 4300 * boost) * 1.503, t, .05); set(airBand.frequency, 2300 + 4300 * boost, t, .05);
     set(spool.gain, .034 * boost * boost, t, .05); set(air.gain, .42 * boost * boost, t, .05);
@@ -167,7 +170,7 @@ function createEngineSound(ctx, onBang = () => {}) {
       if (lift && heat > .45 && rev > 7800) { overrun = t + .5 + 1.5 * heat; nextBang = t + .05 + Math.random() * .08; }
       if (th > .3 || rev < 5600) overrun = 0;
       if (t < overrun && t >= nextBang) { // groups with a breath between them, fading as the exhaust cools
-        const len = bang(t + .01, (.62 + .3 * Math.random()) * (.65 + .35 * heat)); stats.bangs++;
+        const len = bang(t + .01, (.62 + .3 * Math.random()) * (.65 + .35 * heat) * (TURBO ? 1 : .8)); stats.bangs++;
         nextBang = t + len + .16 + Math.random() * .34;
       }
       set(gate.gain, th > .35 ? 0 : 1, t, .02); // back on the throttle: the rest of the group is cut

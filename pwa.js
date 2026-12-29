@@ -11,7 +11,7 @@
   // ---------- New versions ----------
   // Compares a fingerprint of the files this page started with against the server's.
   // Any change pushed to the site is detected; nothing has to be numbered by hand.
-  const FILES = ['./', 'game.js', 'sound.js', 'pwa.js', 'tracks.js', 'cars.js', 'track.json', 'terrain.json', 'loop.json', 'loop-terrain.json'];
+  const FILES = ['./', 'game.js', 'sound.js', 'pwa.js', 'tracks.js', 'cars.js', 'track.json', 'terrain.json', 'loop.json', 'loop-terrain.json', 'island.json', 'island-terrain.json'];
   const EVERY = 10 * 60 * 1000; // ms between checks while the app stays open
   const fingerprint = async cache => {
     const texts = await Promise.all(FILES.map(async f => {

@@ -1,14 +1,15 @@
 # SpeedTrack
 
-A 3D racing prototype that runs in the browser, with two tracks and a ghost car to chase on each:
+A 3D racing prototype that runs in the browser, with three tracks and a ghost car to chase on each:
 
 - **Mountain climb:** 19.3 km, 1,440 m of elevation gain, in a single-seater
 - **Hill Loop:** a 20.8 km forest circuit, lap after lap, in a hypercar with a transparent cockpit
+- **Island Rally:** a 10.4 km stage over a mountain pass, in a rear-wheel-drive 80s rally hatch, with pace notes and a handbrake
 
 ## Controls
 
 - Touch: drag your left thumb to steer; brake and gas on the right
-- Keyboard: arrow keys or WASD, C camera, R return to the road, P pause
+- Keyboard: arrow keys or WASD, C camera, R return to the road, P pause; in Island Rally, Space is the handbrake
 - Gamepad: left stick and triggers, if the browser allows it
 
 ## Running it
@@ -22,5 +23,7 @@ SpeedTrack is a progressive web app. Open the published site in Chrome and press
 ## Credits
 
 Built with three.js r128 (MIT licence, bundled in `vendor/`).
+
+The Island Rally road is derived from map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License (ODbL); so is `island.json`. Its reference run is approximate.
 
 Unofficial, non-commercial fan project. Not affiliated with or endorsed by the channel, any driver, team or event. The road is approximate and the distant terrain is invented.

@@ -25,7 +25,7 @@ const TRACKS = {
     starts: [['Start line', 0], ['Valley, km 7', 6900], ['Carousel, km 12', 11700], ['Long straight, km 17', 17100]],
     sky: 0x2a68b8, haze: 0xb4cde2, fog: [500, 6000], chartMax: 108, marks: [0, 100, 200, 300],
     colors: { pine: 0x2c4a26, grass: 0x56782f, dirt: 0x6f7a3a, rock: 0x6a6d4a, scree: 0x6a6d4a, verge: 0x64843a },
-    asphalt: '#5f6064', centreLine: false, rocks: .015,
+    asphalt: '#5f6064', tone: 70, centreLine: false, rocks: .015,
     carousel: [12105, 12215], bridge: 4042, vertical: .6, // share of crest and dip G-forces that reaches the tyres
     car: { // figures measured from the reference run
       model: 'hypercar', wb: 2.95, a: 1.5, b: 1.45, kz2: 1.6, mu: 2.05, aero: .00016, B: 17, C: 1.4, vmax: 104, gmax: 3.4,
@@ -33,6 +33,26 @@ const TRACKS = {
       full: [[0, 1.1], [10, 1.28], [28, 1.32], [46, 1.24], [54, .76], [60, .62], [68, .53], [76, .36], [84, .2], [92, .09], [102, 0], [110, -.2]],
       coast: v => .15 + .0045 * v, brake: v => 1.25 + .021 * v,
       eye: [0, .97, .12], nose: [0, .74, -1.75], look: [.5, .55]
+    }
+  },
+  island: {
+    name: 'Island Rally', key: 'island-', data: 'island.json', terrain: 'island-terrain.json', loop: false, rally: true,
+    lead: 'A 10.4 km rally stage from one side of a mountainous Atlantic island to the other: up to the pass, down into the next valley. Narrow road, real corners. The reference run (7:51) is approximate.',
+    loading: 'Loading the island…', ref: 471.2, z0: 300, near: .12,
+    sectors: [2300, 4300, 7300],
+    starts: [['Start line', 0], ['Mid-climb, km 2', 2000], ['Mountain pass, km 4', 3950], ['Descent, km 7', 7000]],
+    sky: 0x6f93b4, haze: 0xc9d5da, fog: [250, 4200], mist: [800, 975, 420], chartMax: 45, marks: [0, 50, 100, 150], // mist: from, to (altitude, m), visibility
+    colors: { pine: 0x2f5a2a, grass: 0x44662d, dirt: 0x75593f, rock: 0x6b5d50, scree: 0x4a7030, verge: 0x5b6b3c },
+    asphalt: '#56585c', tone: 66, centreLine: false, rocks: .05, houses: 26,
+    half: 3.3, shoulder: 4.35, soft: 3.9, wall: 3.75, edge: 4.75, // road cross-section, m from the centre line
+    car: { // about 200 hp and 800 kg, rear-wheel drive, no turbo. rwd and loose set how easily the tail comes round
+      model: 'hatch', wb: 2.3, a: 1.12, b: 1.18, kz2: 1.1, mu: 1.21, aero: .00001, B: 13, C: 1.4, vmax: 48, gmax: 1.8,
+      rwd: .62, loose: .74, damp: 1.9,
+      ratio: [560, 430, 349, 296, 252, 216], up: 8500, down: 6300, idle: 2600, clutch: 6200,
+      full: [[0, .58], [10, .6], [15, .6], [20, .55], [25, .46], [30, .37], [35, .29], [40, .2], [45, .12], [50, .04], [55, -.05]],
+      coast: v => .1 + .004 * v, brake: v => .98,
+      eye: [-.32, 1.1, .16], nose: [0, .98, -1.05], look: [.72, .5],
+      sound: { turbo: false, orders: { low: [.001,.003,.008,.183,.082,.144,.135,1.0,.299,.037,.166,.758,.299,.251,.264,.614,.303,.175,.133,.263,.14,.056,.045,.113,.068,.106,.127,.174,.138,.123,.132,.156,.098,.066,.089,.102,.06,.024,.066,.084,.064,.046,.04,.042,.02,.019,.052,.04], high: [.002,.005,.023,.717,.26,.38,.058,1.0,.536,.083,.429,.763,.349,.285,.1,.378,.156,.065,.195,.28,.194,.178,.135,.221,.123,.086,.106,.184,.138,.095,.074,.094,.073,.029,.029,.07,.058,.044,.077,.105,.095,.059,.049,.067,.052,.026,.026,.041], off: [.002,.006,.022,.651,.218,.393,.058,1.0,.564,.085,.431,.892,.39,.21,.255,.537,.233,.079,.183,.339,.242,.186,.161,.215,.122,.086,.145,.187,.133,.107,.108,.13,.091,.053,.065,.085,.046,.047,.071,.084,.078,.062,.056,.062,.043,.029,.044,.043] } } // naturally aspirated four-cylinder
     }
   }
 };

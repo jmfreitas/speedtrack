@@ -56,3 +56,62 @@ function buildHypercar(THREE, paint, ghost) {
   g.exhaust = [0, .74, 2.22]; g.ground = .46;
   return g;
 }
+
+// Small boxy two-door rally car of the early eighties. Original design and livery; the front points to -z.
+function buildRallyHatch(THREE, paint, ghost) {
+  const g = new THREE.Group(), BODY = 0xf0ede3, TEAL = 0x12707a, SUN = 0xf4a81d, DARK = 0x17191d;
+  const body = paint(BODY, { gloss: 50, flat: true }), teal = paint(TEAL, { gloss: 40, flat: true }), sun = paint(SUN, { gloss: 40, flat: true }), dark = paint(DARK), trim = paint(0x2a2d33, { gloss: 20 }), lamp = paint(0xfff6d8, { glow: true });
+  const ext = new THREE.Group(); g.add(ext); g.fin = ext; // parts hidden in the onboard view
+  const add = (geo, mat, x = 0, y = 0, z = 0, to = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); to.add(m); return m; };
+  const box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+  // side profile [z, y] extruded across the car
+  const slab = (P, w) => { const s = new THREE.Shape(); P.forEach(([z, y], i) => i ? s.lineTo(-z, y) : s.moveTo(-z, y)); const e = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); e.translate(0, 0, -w / 2); e.rotateY(Math.PI / 2); return e; };
+  const bar = (a, b, r, mat, to = g) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), e = new THREE.CylinderGeometry(r, r, d.length(), 6), m = add(e, mat, 0, 0, 0, to); m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m; };
+  const quad = (a, b, c, d, mat, to = g) => { const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3)); e.setIndex([0, 1, 2, 0, 2, 3]); e.computeVertexNormals(); return add(e, mat, 0, 0, 0, to); };
+
+  // lower body, with a stripe along the flanks and across the bonnet
+  add(slab([[-1.82, .3], [-1.84, .6], [-1.74, .72], [-.74, .84], [-.72, .8], [1.25, .8], [1.3, .86], [1.76, .84], [1.82, .62], [1.8, .3], [1.5, .22], [-1.5, .22]], 1.46), body);
+  for (const s of [-1, 1]) {
+    add(slab([[-1.76, .5], [-1.76, .6], [1.8, .7], [1.8, .46], [.2, .46]], .012), teal, s * .735); add(slab([[-1.76, .44], [-1.76, .485], [.2, .445], [1.8, .445], [1.8, .4], [.2, .4]], .012), sun, s * .735);
+    for (const z of [-1.15, 1.15]) { const a = new THREE.TorusGeometry(.345, .045, 5, 12, Math.PI); a.rotateY(Math.PI / 2); add(a, body, s * .735, .3, z); const k = new THREE.CylinderGeometry(.34, .34, .02, 18); k.rotateZ(Math.PI / 2); add(k, dark, s * .73, .3, z); add(box(.03, .26, .24), dark, s * .74, .2, z + .42, ext); }
+    add(box(.05, .1, 1.7), trim, s * .735, .25, 0);
+    add(box(.15, .1, .07), trim, s * .84, .93, -.5); add(box(.13, .08, .01), paint(0x9fb7c4), s * .84, .93, -.46); // door mirrors
+    add(box(.02, .025, .13), trim, s * .742, .76, .32, ext);
+  }
+  quad([-.16, .728, -1.745], [.16, .728, -1.745], [.16, .848, -.745], [-.16, .848, -.745], teal); quad([.17, .728, -1.745], [.24, .728, -1.745], [.24, .848, -.745], [.17, .848, -.745], sun);
+  add(box(1.5, .13, .12), trim, 0, .36, -1.83); add(box(1.5, .14, .12), trim, 0, .38, 1.82); add(box(1.24, .17, .02), dark, 0, .58, -1.845);
+  const disc = (r, d) => { const c = new THREE.CylinderGeometry(r, r, d, 16); c.rotateX(Math.PI / 2); return c; };
+  for (const x of [-.55, .55]) { add(disc(.085, .03), lamp, x, .58, -1.855); add(box(.24, .13, .02), paint(0xc81f1a), x, .66, 1.825); }
+  for (const x of [-.42, -.15, .15, .42]) { add(disc(.105, .1), dark, x, .8, -1.83, ext); add(disc(.09, .02), lamp, x, .8, -1.885, ext); } // spot lamps
+  add(box(.36, .1, .01), paint(0xffffff), 0, .56, 1.835);
+
+  // cabin: pillars, roof, tailgate
+  const Fb = s => [s * .66, .84, -.74], Ft = s => [s * .55, 1.3, -.26], Rt = s => [s * .55, 1.3, .98], Rb = s => [s * .67, .85, 1.52], Bt = s => [s * .565, 1.29, .42], Bb = s => [s * .69, .82, .46];
+  for (const s of [-1, 1]) { bar(Fb(s), Ft(s), .024, body); bar(Rt(s), Rb(s), .05, body); bar(Bt(s), Bb(s), .04, body); bar(Ft(s), Rt(s), .03, body); bar([s * .7, .82, -.7], [s * .68, .84, 1.5], .025, trim);
+    quad(Rt(s), [s * .56, 1.29, .8], [s * .68, .84, 1.12], Rb(s), paint(BODY, { gloss: 50, flat: true }), ext).material.side = 2; }
+  add(box(1.12, .035, 1.26), body, 0, 1.318, .36); add(box(1.08, .012, 1.22), dark, 0, 1.296, .36); add(box(.2, .012, 1.24), teal, 0, 1.342, .36); add(box(1.1, .1, .02), sun, 0, 1.262, -.27, ext);
+  add(box(1.1, .03, .22), body, 0, 1.33, 1.06, ext); bar(Ft(-1), Ft(1), .026, dark); bar(Fb(-1), Fb(1), .02, trim); bar(Rb(-1), Rb(1), .04, body);
+  const pane = ghost ? paint(0) : new THREE.MeshPhongMaterial({ color: 0x5f7a86, transparent: true, opacity: .42, shininess: 140, specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false });
+  g.glass = new THREE.Group(); g.add(g.glass);
+  quad(Fb(-1), Fb(1), Ft(1), Ft(-1), pane, g.glass); quad(Rb(-1), Rb(1), Rt(1), Rt(-1), pane, g.glass); for (const s of [-1, 1]) quad(Fb(s), Ft(s), Rt(s), Rb(s), pane, g.glass);
+  g.glass.children.forEach(m => m.renderOrder = 2);
+
+  // interior: dash, steering wheel on the left, roll cage, crew
+  add(box(1.36, .02, 2.0), dark, 0, .812, .3); add(slab([[-.72, .8], [-.72, .87], [-.5, .9], [-.42, .86], [-.42, .8]], 1.3), dark);
+  add(slab([[-.46, .86], [-.52, .97], [-.36, .95], [-.34, .86]], .34), trim, -.32); const dial = add(disc(.03, .01), paint(0x1b5c4a, { glow: true }), -.32, .915, -.345); dial.rotation.x = -.2;
+  for (const s of [-1, 1]) { bar([s * .66, .82, -.66], [s * .53, 1.28, -.2], .012, trim); bar([s * .53, 1.28, -.2], [s * .53, 1.28, .5], .012, trim); }
+  add(box(.2, .05, .02), trim, 0, 1.235, -.2);
+  const w = g.wheelRim = new THREE.Group(); w.position.set(-.32, .845, -.24); w.rotation.x = -.42; g.add(w);
+  add(new THREE.TorusGeometry(.165, .017, 8, 26), trim, 0, 0, 0, w); add(box(.045, .022, .015), sun, 0, .165, .008, w); for (const a of [Math.PI / 2, Math.PI * 7 / 6, -Math.PI / 6]) { if (a == Math.PI / 2) continue; const m = add(box(.15, .035, .012), trim, Math.cos(a) * .08, Math.sin(a) * .08, 0, w); m.rotation.z = a; } add(box(.02, .15, .012), trim, 0, -.08, 0, w); add(disc(.032, .02), dark, 0, 0, 0, w);
+  g.driver = new THREE.Group(); g.add(g.driver);
+  for (const x of [-.32, .32]) { add(box(.4, .34, .24), paint(0x1d3b44), x, .92, .3, g.driver); add(new THREE.SphereGeometry(.13, 14, 10), x < 0 ? sun : body, x, 1.14, .24, g.driver); add(box(.19, .06, .05), dark, x, 1.15, .12, g.driver); add(box(.46, .5, .1), dark, x, .96, .47, g.driver); }
+
+  g.W = [[-.68, -1.15], [.68, -1.15], [-.68, 1.15], [.68, 1.15]].map(([x, z]) => {
+    const p = new THREE.Group(), r = .295; p.position.set(x, r, z);
+    const t = new THREE.CylinderGeometry(r, r, .2, 20); t.rotateZ(Math.PI / 2); p.add(new THREE.Mesh(t, paint(0x1b1c20)));
+    const h = new THREE.CylinderGeometry(r * .66, r * .66, .215, 8); h.rotateZ(Math.PI / 2); p.add(new THREE.Mesh(h, paint(0xd9d4c4, { flat: true }))); g.add(p); return p;
+  });
+  const pipe = new THREE.CylinderGeometry(.04, .045, .24, 10); pipe.rotateX(Math.PI / 2); add(pipe, paint(0xa9a39c), .45, .22, 1.86);
+  g.exhaust = [.45, .24, 1.98];
+  return g;
+}
